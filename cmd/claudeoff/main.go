@@ -7,5 +7,8 @@ import (
 )
 
 func main() {
-	os.Exit(cli.Main(os.Args[1:], cli.NewStdUI()))
+	restore := cli.SetupConsole()
+	code := cli.Main(os.Args[1:], cli.NewStdUI())
+	restore()
+	os.Exit(code)
 }

@@ -5,3 +5,5 @@ package cli
 import "os"
 
 func enableANSI(*os.File) bool { return true }
+
+func setupConsole() (restore func()) { return func() {} }

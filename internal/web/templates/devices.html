@@ -1,7 +1,14 @@
 {{define "content"}}
 <h1>Gépek</h1>
 <section class="panel">
-  <h2>Új gép hozzáadása</h2>
+  <h2>Windows gép beállítása egy lépésben</h2>
+  <p>PowerShellben (nem rendszergazdaként), a géphez kapott tokennel:</p>
+  <div class="cmd"><input type="text" readonly id="wincmd" aria-label="Parancs"
+    value="&amp; ([scriptblock]::Create((irm http://{{.Host}}/download/setup-windows.ps1))) -Token &lt;token&gt;"><button type="button" data-copy="wincmd">Másolás</button></div>
+  <p class="muted">Letölti és a PATH-ra teszi a claudeoff.exe-t, szükség esetén felveszi a hosts-bejegyzést, belép, és kilistázza az átvehető munkákat.</p>
+</section>
+<section class="panel">
+  <h2>Új gép hozzáadása kézzel</h2>
   <ol class="steps">
     <li>A Pi-n: <code>sudo -u claudeoff claudeoffd device add &lt;név&gt; --config /etc/claudeoff/server.toml</code> — kiírja a tokent.</li>
     <li>Töltsd le a CLI-t a géphez{{if not .Downloads}} (a letöltések a következő deploy után jelennek meg){{end}}:

@@ -36,6 +36,11 @@ for t in windows/amd64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
     -o "$out/downloads/claudeoff-$os-$a$ext" ./cmd/claudeoff)
 done
 
+# A repóban lévő példány UTF-8 BOM-os (a Windows PowerShell 5.1 helyi futtatásához kell); a letölthető
+# példányból levágjuk, mert irm-mel letöltve a BOM a szöveg elejére kerülne, és a param blokk elé állna.
+# A kódolást ott a szerver Content-Type fejléce (charset=utf-8) jelzi.
+sed '1s/^\xEF\xBB\xBF//' "$ROOT/scripts/setup-windows.ps1" > "$out/downloads/setup-windows.ps1"
+
 echo "==> feltöltés: $TARGET"
 scp -q "$out/claudeoffd" "$ROOT/deploy/claudeoffd.service" "$ROOT/deploy/server.toml" "$TARGET:/tmp/"
 ssh "$TARGET" 'rm -rf /tmp/claudeoff-downloads && mkdir -m 0700 /tmp/claudeoff-downloads'

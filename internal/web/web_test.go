@@ -67,6 +67,7 @@ func setup(t *testing.T) (http.Handler, *store.Store, string) {
 	dl := t.TempDir()
 	os.WriteFile(filepath.Join(dl, "claudeoff-windows-amd64.exe"), []byte("MZ"), 0o644)
 	os.WriteFile(filepath.Join(dl, "titok.txt"), []byte("titok"), 0o644)
+	os.WriteFile(filepath.Join(dl, "setup-windows.ps1"), []byte("Write-Host 'ő'"), 0o644)
 	d, err := New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), dl)
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +125,9 @@ func TestNotFoundAndTraversal(t *testing.T) {
 	}
 	if w := get(h, "/download/claudeoff-windows-amd64.exe"); w.Code != 200 || w.Body.String() != "MZ" {
 		t.Errorf("letöltés: %d", w.Code)
+	}
+	if w := get(h, "/download/setup-windows.ps1"); w.Code != 200 || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+		t.Errorf("setup script: %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
 	for _, p := range []string{"/download/titok.txt", "/download/..%2Ftitok.txt", "/download/claudeoff-windows-amd64.exe%2F..%2F..%2Ftitok.txt"} {
 		if w := get(h, p); w.Code == 200 || strings.Contains(w.Body.String(), "titok") && !strings.Contains(w.Body.String(), "<html") {

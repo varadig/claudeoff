@@ -21,6 +21,9 @@ type UI struct {
 	reader      *bufio.Reader
 }
 
+// SetupConsole előkészíti a terminált (Windows: UTF-8 kódlap); a visszaadott függvény visszaállítja.
+func SetupConsole() (restore func()) { return setupConsole() }
+
 // NewStdUI a valódi terminálhoz.
 func NewStdUI() *UI {
 	return &UI{

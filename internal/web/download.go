@@ -6,10 +6,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 )
 
 // Csak ilyen nevű fájl tölthető le, így útvonal-manipuláció nem lehetséges.
-var downloadRe = regexp.MustCompile(`^claudeoff-(darwin|linux|windows)-(amd64|arm64)(\.exe)?$`)
+var downloadRe = regexp.MustCompile(`^(?:claudeoff-(darwin|linux|windows)-(amd64|arm64)(?:\.exe)?|setup-windows\.ps1)$`)
 
 // Download egy letölthető CLI bináris.
 type Download struct {
@@ -28,7 +29,7 @@ func (d *Dashboard) listDownloads() []Download {
 	var out []Download
 	for _, e := range entries {
 		m := downloadRe.FindStringSubmatch(e.Name())
-		if m == nil || !e.Type().IsRegular() {
+		if m == nil || m[1] == "" || !e.Type().IsRegular() {
 			continue
 		}
 		info, err := e.Info()
@@ -58,7 +59,12 @@ func (d *Dashboard) download(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, http.StatusNotFound, "Nincs ilyen letöltés.")
 		return
 	}
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	if strings.HasSuffix(name, ".ps1") {
+		// Az `irm | iex` / scriptblock futtatáshoz szövegként, UTF-8 jelöléssel kell jönnie.
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	} else {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	}
 	http.ServeContent(w, r, name, st.ModTime(), f)
 }
