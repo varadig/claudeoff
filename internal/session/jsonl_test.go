@@ -1,0 +1,63 @@
+package session
+
+import (
+	"bytes"
+	"os"
+	"strings"
+	"testing"
+)
+
+// Golden teszt: a soronkénti olvasás bájtra pontosan visszaadja az eredetit,
+// beleértve a hibás sort, a CRLF-et és a sorvége nélküli utolsó sort.
+func TestForEachLineRoundTrip(t *testing.T) {
+	huge := strings.Repeat("x", 300*1024) // nagyobb, mint a 64 KiB-os puffer
+	inputs := map[string][]byte{
+		"üres":          nil,
+		"egy sor":       []byte("{}\n"),
+		"vég nélkül":    []byte("{}\n{\"a\":1}"),
+		"crlf":          []byte("{}\r\n{}\r\n"),
+		"üres sorok":    []byte("\n\n{}\n\n"),
+		"hosszú sor":    []byte(`{"t":"` + huge + "\"}\n{}\n"),
+		"hosszú utolsó": []byte(`{"t":"` + huge + `"}`),
+	}
+	if b, err := os.ReadFile("testdata/basic.jsonl"); err == nil {
+		inputs["fixture"] = b
+	} else {
+		t.Fatal(err)
+	}
+	for name, in := range inputs {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			n := 0
+			err := ForEachLine(bytes.NewReader(in), func(raw []byte) error {
+				n++
+				out.Write(raw)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(out.Bytes(), in) {
+				t.Fatalf("eltér: %d bájt helyett %d", len(in), out.Len())
+			}
+			if want := bytes.Count(in, []byte("\n")) + boolInt(len(in) > 0 && in[len(in)-1] != '\n'); n != want {
+				t.Errorf("sorok száma %d, want %d", n, want)
+			}
+		})
+	}
+}
+
+func TestTrimEOL(t *testing.T) {
+	for in, want := range map[string]string{"a\n": "a", "a\r\n": "a", "a": "a", "\n": "", "a\r": "a\r"} {
+		if got := string(TrimEOL([]byte(in))); got != want {
+			t.Errorf("TrimEOL(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
