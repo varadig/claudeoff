@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/varadig/claudeoff/internal/bundle"
+	"github.com/varadig/claudeoff/internal/claudecfg"
 	"github.com/varadig/claudeoff/internal/client"
 	"github.com/varadig/claudeoff/internal/gitinfo"
 	"github.com/varadig/claudeoff/internal/protocol"
@@ -224,8 +225,14 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		return nil
 	}
 	ui.Printf("\n%s %s\n\n", ui.c(cBold, "Starting:"), command)
+	if p, err := settingsPath(""); err == nil {
+		if ok, _ := claudecfg.Installed(p); !ok {
+			ui.Printf("%s run `claudeoff hook install` once to push this session back automatically when you exit it.\n\n", ui.c(cDim, "tip:"))
+		}
+	}
 	cmd := exec.CommandContext(ctx, claudeBin, "--resume", h.SessionID)
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = target, os.Stdin, os.Stdout, os.Stderr
+	cmd.Env = resumeEnv(os.Environ(), h.SessionID)
 	return cmd.Run()
 }
 

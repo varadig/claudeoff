@@ -28,6 +28,7 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	note := fs.String("note", "", "a note for the handoff")
 	withHistory := fs.Bool("with-history", false, "also send the rewind data (~/.claude/file-history)")
 	yes := fs.Bool("yes", false, "do not ask even when there are warnings")
+	afterExit := fs.Bool("after-exit", false, "used by the SessionEnd hook: wait until Claude Code has exited, then push")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -75,7 +76,15 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 		return err
 	}
 	ws := warning.FromGit(git)
-	act := session.DetectActivity(home, f, time.Now())
+	var act session.Activity
+	if *afterExit {
+		// The session file is final once Claude Code is gone; a recent modification is then expected, not a warning.
+		if !waitForExit(ctx, home, f.ID, 90*time.Second) {
+			return fmt.Errorf("the Claude Code process still has this session open after 90s, not pushing")
+		}
+	} else {
+		act = session.DetectActivity(home, f, time.Now())
+	}
 	if act.Active {
 		ws = append(ws, warning.Active(act.Reason))
 	}

@@ -51,6 +51,8 @@ func Main(args []string, ui *UI) int {
 		err = cmdResume(ctx, ui, rest)
 	case "map":
 		err = cmdMap(ui, rest)
+	case "hook":
+		err = cmdHook(ctx, ui, rest)
 	case "version", "--version":
 		ui.Printf("claudeoff %s\n", version.Version)
 	case "help", "-h", "--help":

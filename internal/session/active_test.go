@@ -30,6 +30,12 @@ func TestDetectActivity(t *testing.T) {
 		t.Errorf("dead pid + old file: not active, got %+v", a)
 	}
 	alive[100] = true
+	if pid := RunningPID(home, fixtureID); pid != 100 {
+		t.Errorf("RunningPID = %d, want 100", pid)
+	}
+	if pid := RunningPID(home, "33333333-2222-4333-8444-555555555555"); pid != 0 {
+		t.Errorf("RunningPID of an unknown session = %d", pid)
+	}
 	if a := DetectActivity(home, old, now); !a.Active || a.PID != 100 {
 		t.Errorf("live pid: active, got %+v", a)
 	}
