@@ -18,7 +18,7 @@ test:
 lint:
 	$(GO) vet ./...
 	@if command -v staticcheck >/dev/null 2>&1; then staticcheck ./...; \
-	else echo "staticcheck nincs telepítve, kihagyva (go install honnef.co/go/tools/cmd/staticcheck@latest)"; fi
+	else echo "staticcheck is not installed, skipping (go install honnef.co/go/tools/cmd/staticcheck@latest)"; fi
 
 dist: clean
 	@set -e; for t in $(CLI_TARGETS); do \
