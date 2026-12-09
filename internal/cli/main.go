@@ -16,6 +16,8 @@ const usage = `claudeoff — hand Claude Code sessions between machines (local n
 
 Commands:
   login <server-url> <token>      save the config, test the connection (e.g. http://coff.lan)
+  enroll <server-url> [--name NAME]  register this machine on the server (no token to copy; the server
+                                   must allow it: dashboard Machines page) and log in
   push [--session ID|--latest] [--dir MAPPA] [--note "..."] [--with-history] [--yes]
                                    upload a session (default: the latest session of the current directory)
   list [--project .|KEY] [--device NAME] [--status waiting] [-q TEXT] [--json]
@@ -45,6 +47,8 @@ func Main(args []string, ui *UI) int {
 	switch cmd {
 	case "login":
 		err = cmdLogin(ctx, ui, rest)
+	case "enroll":
+		err = cmdEnroll(ctx, ui, rest)
 	case "push":
 		err = cmdPush(ctx, ui, rest)
 	case "list", "ls":

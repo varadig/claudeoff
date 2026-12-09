@@ -23,6 +23,7 @@ type Config struct {
 	MaxUnpackedMB     int64  `toml:"max_unpacked_mb"`
 	DashboardPassword string `toml:"dashboard_password"`
 	MDNS              bool   `toml:"mdns"`
+	Enrollment        string `toml:"enrollment"` // off | window | open (see deploy/server.toml)
 }
 
 // Defaults are the default values. listen covers all interfaces, because the Pi's Caddy proxies from
@@ -35,6 +36,7 @@ func Defaults() Config {
 		MaxUploadMB:   512,
 		MaxUnpackedMB: 4096,
 		MDNS:          true,
+		Enrollment:    "window",
 	}
 }
 
@@ -67,6 +69,8 @@ func (c Config) validate() error {
 		return errors.New("config: max_upload_mb must be at least 1")
 	case c.MaxUnpackedMB < c.MaxUploadMB:
 		return errors.New("config: max_unpacked_mb must not be smaller than max_upload_mb")
+	case c.Enrollment != "off" && c.Enrollment != "window" && c.Enrollment != "open":
+		return errors.New(`config: enrollment must be "off", "window" or "open"`)
 	case c.RetentionDays < 1:
 		return errors.New("config: retention_days must be at least 1")
 	}

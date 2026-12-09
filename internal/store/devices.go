@@ -40,6 +40,16 @@ func ValidDeviceName(n string) bool {
 	}) < 0
 }
 
+// ErrNameTaken: an active machine already has this name.
+var ErrNameTaken = errors.New("machine name already in use")
+
+type nameTakenError struct{ name string }
+
+func (e nameTakenError) Error() string {
+	return fmt.Sprintf("an active machine named %q already exists (first: device revoke %s)", e.name, e.name)
+}
+func (e nameTakenError) Unwrap() error { return ErrNameTaken }
+
 // AddDevice registers a new device; the raw token is returned only here, the server stores only its hash.
 func (s *Store) AddDevice(ctx context.Context, name string) (protocol.Device, string, error) {
 	if !ValidDeviceName(name) {
@@ -54,7 +64,7 @@ func (s *Store) AddDevice(ctx context.Context, name string) (protocol.Device, st
 		name, HashToken(token), ms(now))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return protocol.Device{}, "", fmt.Errorf("an active machine named %q already exists (first: device revoke %s)", name, name)
+			return protocol.Device{}, "", nameTakenError{name}
 		}
 		return protocol.Device{}, "", err
 	}

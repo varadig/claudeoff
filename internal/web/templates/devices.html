@@ -1,11 +1,28 @@
 {{define "content"}}
 <h1>Machines</h1>
+{{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
 <section class="panel">
-  <h2>Set up a Windows machine in one step</h2>
-  <p>In PowerShell (not as administrator), with the token issued for the machine:</p>
+  <h2>Add a machine</h2>
+  <p>Run the setup script on the new machine. It finds this server on the network, installs claudeoff and registers the machine — no token to copy.</p>
+  <p><b>macOS / Linux</b> (Terminal, not with sudo):</p>
+  <div class="cmd"><input type="text" readonly id="shcmd" aria-label="Command"
+    value="curl -fsSL http://{{.Host}}/download/setup.sh | bash"><button type="button" data-copy="shcmd">Copy</button></div>
+  <p><b>Windows</b> (PowerShell, not as administrator):</p>
   <div class="cmd"><input type="text" readonly id="wincmd" aria-label="Command"
-    value="&amp; ([scriptblock]::Create((irm http://{{.Host}}/download/setup-windows.ps1))) -Token &lt;token&gt;"><button type="button" data-copy="wincmd">Copy</button></div>
-  <p class="muted">Installs claudeoff.exe and adds it to the PATH, offers a hosts entry if the name does not resolve, logs in and lists the handoffs you can pick up.</p>
+    value="&amp; ([scriptblock]::Create((irm http://{{.Host}}/download/setup.ps1)))"><button type="button" data-copy="wincmd">Copy</button></div>
+  {{if eq .EnrollMode "open"}}
+    <p class="muted">Enrollment is <b>always open</b> (enrollment = "open" in server.toml): any machine on the local network can register itself.</p>
+  {{else if eq .EnrollMode "off"}}
+    <p class="muted">Self-enrollment is disabled (enrollment = "off" in server.toml). Add machines by hand below.</p>
+  {{else}}
+    {{if .Enroll.Open}}
+      <p><span class="badge ok">enrollment open</span> until {{exact .Enroll.ExpiresAt}} for {{.Enroll.Remaining}} more machine(s).</p>
+      <form method="post" action="/devices/enroll/close"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Close enrollment</button></form>
+    {{else}}
+      <p class="muted">Registration is closed. Open it just before you run the script: it then accepts one machine within 10 minutes.</p>
+      <form method="post" action="/devices/enroll/open"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Allow one new machine (10 min)</button></form>
+    {{end}}
+  {{end}}
 </section>
 <section class="panel">
   <h2>Add a machine manually</h2>

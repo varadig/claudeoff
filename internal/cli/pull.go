@@ -84,7 +84,7 @@ func reorder(args []string) []string {
 
 func needsValue(flag string) bool {
 	f := strings.TrimLeft(flag, "-")
-	return !strings.Contains(f, "=") && (f == "project" || f == "into")
+	return !strings.Contains(f, "=") && (f == "project" || f == "into" || f == "name")
 }
 
 func pull(ctx context.Context, ui *UI, o pullOpts) error {

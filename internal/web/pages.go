@@ -143,11 +143,55 @@ func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
+	win, err := d.store.Enrollment(r.Context())
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
 	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Machines", "Nav": "devices", "Devices": ds,
-		"Downloads": d.listDownloads(), "Host": r.Host})
+		"Downloads": d.listDownloads(), "Host": r.Host, "CSRF": csrfToken(w, r), "Enroll": win, "EnrollMode": d.enrollMode,
+		"Notice": enrollNotices[r.URL.Query().Get("notice")]})
 }
 
 // howto is the static explanation page; the server address in the examples is the one the browser used.
 func (d *Dashboard) howto(w http.ResponseWriter, r *http.Request) {
 	d.render(w, "howto", http.StatusOK, map[string]any{"Title": "How it works", "Nav": "howto", "Host": r.Host})
+}
+
+var enrollNotices = map[string]string{
+	"opened": "Enrollment is open: run the setup script on the new machine now.",
+	"closed": "Enrollment closed.",
+}
+
+// enrollWindow is how long, and for how many machines, the dashboard button opens enrollment.
+const (
+	enrollWindowTTL   = 10 * time.Minute
+	enrollWindowCount = 1
+)
+
+func (d *Dashboard) enrollAction(w http.ResponseWriter, r *http.Request) {
+	if !checkCSRF(r) {
+		d.fail(w, r, http.StatusForbidden, "Invalid form (CSRF). Reload the page and try again.")
+		return
+	}
+	var err error
+	notice := ""
+	switch r.PathValue("action") {
+	case "open":
+		if d.enrollMode != "window" {
+			d.fail(w, r, http.StatusConflict, "Enrollment windows are only used when enrollment = \"window\" in server.toml.")
+			return
+		}
+		err, notice = d.store.OpenEnrollment(r.Context(), enrollWindowTTL, enrollWindowCount), "opened"
+	case "close":
+		err, notice = d.store.CloseEnrollment(r.Context()), "closed"
+	default:
+		d.fail(w, r, http.StatusNotFound, "No such page.")
+		return
+	}
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/devices?notice="+notice, http.StatusSeeOther)
 }

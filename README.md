@@ -41,23 +41,41 @@ reverse-proxy block that serves the dashboard under a LAN name such as `coff.lan
 
 ## Add a machine
 
-1. On the server, create a token for the machine (shown only once, the server stores its hash):
-   ```bash
-   sudo -u claudeoff claudeoffd device add <machine-name> --config /etc/claudeoff/server.toml
-   ```
-2. **Windows:** in PowerShell (not as administrator):
-   ```powershell
-   & ([scriptblock]::Create((irm http://coff.lan/download/setup-windows.ps1))) -Token <token>
-   ```
-   or from a clone of this repo: `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 -Token <token>`.
-   [The script](scripts/setup-windows.ps1) installs `claudeoff.exe` into `%LOCALAPPDATA%\claudeoff\bin`
-   and adds it to the user PATH, offers a hosts entry if `coff.lan` does not resolve, logs in and lists the
-   handoffs you can pick up.
-3. **macOS / Linux:** download the binary from the dashboard's *Devices* page (`http://coff.lan/devices`),
-   put it on your PATH, then:
-   ```bash
-   claudeoff login http://coff.lan <token>
-   ```
+No token to copy: the setup script finds the server on the network, installs `claudeoff` and registers the
+machine itself.
+
+1. On the dashboard open **Machines** and press **Allow one new machine** (or on the server:
+   `sudo -u claudeoff claudeoffd enroll open --config /etc/claudeoff/server.toml`). Registration then
+   stays open for 10 minutes and accepts exactly one machine.
+2. On the new machine:
+   - **macOS / Linux** (Terminal, not with sudo):
+     ```bash
+     curl -fsSL http://coff.lan/download/setup.sh | bash
+     ```
+   - **Windows** (PowerShell, not as administrator):
+     ```powershell
+     & ([scriptblock]::Create((irm http://coff.lan/download/setup.ps1)))
+     ```
+   Or from a clone of this repo: `bash scripts/setup.sh` / `scripts\setup.ps1`.
+
+The script looks for the server by name (`cloff.lan`, `coff.lan`, `cloff.local`), then scans the local
+/24 for a claudeoff server (ports 7777 and 80). A server found by scanning has to be confirmed, because
+the script then downloads and runs a program from it. Pass `--server <url>` (`-Server` on Windows) to skip
+discovery, `--name <name>` to choose the machine name (default: the host name).
+
+Registration is controlled by `enrollment` in `server.toml`:
+
+| value | meaning |
+| --- | --- |
+| `"window"` (default) | only while a window is open (dashboard button or `claudeoffd enroll open [--ttl 10m] [--count 1]`) |
+| `"open"` | any machine on the local network can register at any time (rate-limited) |
+| `"off"` | no self-registration; use `claudeoffd device add <name>` and `claudeoff login <server> <token>` |
+
+Security: the registration endpoint hands out a token to whoever asks while it is open, and the LAN
+filter is the only other check. Anyone on your local network (guest Wi-Fi, a compromised smart device)
+could register during the window and then read every uploaded session. Keep the window short, close it
+after use, and prefer `"window"` over `"open"`. Tokens and bundles travel over plain HTTP on the LAN like
+all other API traffic.
 
 ## Daily use
 

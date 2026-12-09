@@ -20,11 +20,15 @@ var assets embed.FS
 
 // Dashboard is the web UI.
 type Dashboard struct {
-	store     *store.Store
-	log       *slog.Logger
-	tmpl      map[string]*template.Template
-	downloads string // directory of the CLI binaries (uploaded by the deploy script); "" = none
+	store      *store.Store
+	log        *slog.Logger
+	tmpl       map[string]*template.Template
+	downloads  string // directory of the CLI binaries (uploaded by the deploy script); "" = none
+	enrollMode string // off | window | open, from server.toml
 }
+
+// SetEnrollmentMode tells the Machines page how self-enrollment is configured.
+func (d *Dashboard) SetEnrollmentMode(m string) { d.enrollMode = m }
 
 // New assembles the dashboard.
 func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error) {
@@ -49,6 +53,7 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("POST /h/{id}/archive", d.archive)
 	mux.HandleFunc("GET /projects", d.projects)
 	mux.HandleFunc("GET /devices", d.devices)
+	mux.HandleFunc("POST /devices/enroll/{action}", d.enrollAction)
 	mux.HandleFunc("GET /howto", d.howto)
 	mux.HandleFunc("GET /download/{name}", d.download)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

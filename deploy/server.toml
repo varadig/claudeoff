@@ -9,3 +9,9 @@ data_dir = "/var/lib/claudeoff"
 retention_days = 90
 max_upload_mb = 512
 max_unpacked_mb = 4096
+
+# How machines may register themselves (setup script / claudeoff enroll):
+#   "window" - only while a window is open (dashboard Machines page, or `claudeoffd enroll open`)
+#   "open"   - any machine on the local network, any time (convenient, less safe)
+#   "off"    - never; create tokens by hand with `claudeoffd device add`
+enrollment = "window"

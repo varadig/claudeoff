@@ -10,7 +10,7 @@ import (
 )
 
 // Only files with such names can be downloaded, so path manipulation is impossible.
-var downloadRe = regexp.MustCompile(`^(?:claudeoff-(darwin|linux|windows)-(amd64|arm64)(?:\.exe)?|setup-windows\.ps1)$`)
+var downloadRe = regexp.MustCompile(`^(?:claudeoff-(darwin|linux|windows)-(amd64|arm64)(?:\.exe)?|setup\.ps1|setup\.sh)$`)
 
 // Download is a downloadable CLI binary.
 type Download struct {
@@ -59,8 +59,8 @@ func (d *Dashboard) download(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, http.StatusNotFound, "No such download.")
 		return
 	}
-	if strings.HasSuffix(name, ".ps1") {
-		// For `irm | iex` / scriptblock execution it must arrive as text, marked as UTF-8.
+	if strings.HasSuffix(name, ".ps1") || strings.HasSuffix(name, ".sh") {
+		// For `irm | iex` / scriptblock execution and `curl | bash` it must arrive as text, marked as UTF-8.
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	} else {
 		w.Header().Set("Content-Type", "application/octet-stream")

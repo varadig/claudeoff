@@ -97,6 +97,12 @@ CREATE VIRTUAL TABLE handoffs_fts USING fts5(
 	`ALTER TABLE handoffs ADD COLUMN preview_json TEXT;`,
 	// 3: model context size at the last reply (0 = unknown, e.g. handoffs from before this column).
 	`ALTER TABLE handoffs ADD COLUMN context_tokens INTEGER NOT NULL DEFAULT 0;`,
+	// 4: the self-enrollment window: a single row, shared between the server process and `claudeoffd enroll`.
+	`CREATE TABLE enroll_window (
+	id         INTEGER PRIMARY KEY CHECK (id = 1),
+	expires_at INTEGER NOT NULL,
+	remaining  INTEGER NOT NULL
+);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

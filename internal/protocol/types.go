@@ -123,8 +123,23 @@ type PickupRequest struct {
 	Arch      string `json:"arch,omitempty"`
 }
 
+// ServiceName identifies a claudeoff server in the health response.
+const ServiceName = "claudeoff"
+
+// EnrollRequest asks the server to register this machine (POST /api/v1/enroll, no token needed).
+type EnrollRequest struct {
+	Name string `json:"name"`
+}
+
+// EnrollResponse carries the new machine and its token; the token is shown only once.
+type EnrollResponse struct {
+	Device Device `json:"device"`
+	Token  string `json:"token"`
+}
+
 // Health is the response of /api/v1/health.
 type Health struct {
+	Service    string `json:"service"` // always ServiceName: lets clients recognise the server during discovery
 	Version    string `json:"version"`
 	APIVersion int    `json:"api_version"`
 	UptimeSec  int64  `json:"uptime_sec"`

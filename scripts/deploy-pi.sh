@@ -44,7 +44,8 @@ done
 # The copy in the repo has a UTF-8 BOM (needed for running it locally on Windows PowerShell 5.1); it is
 # stripped from the downloadable copy, because when fetched with irm the BOM would land at the start of the text, before the param block.
 # There the encoding is declared by the server's Content-Type header (charset=utf-8).
-sed '1s/^\xEF\xBB\xBF//' "$ROOT/scripts/setup-windows.ps1" > "$out/downloads/setup-windows.ps1"
+sed '1s/^\xEF\xBB\xBF//' "$ROOT/scripts/setup.ps1" > "$out/downloads/setup.ps1"
+cp "$ROOT/scripts/setup.sh" "$out/downloads/setup.sh"
 
 echo "==> uploading: $TARGET"
 scp -q "$out/claudeoffd" "$ROOT/deploy/claudeoffd.service" "$ROOT/deploy/server.toml" "$TARGET:/tmp/"
@@ -71,6 +72,7 @@ else
   rm -f "$dropin"
 fi
 install -d -o claudeoff -g claudeoff -m 0755 "$DATA_DIR/downloads"
+rm -f "$DATA_DIR/downloads/setup-windows.ps1" "$DATA_DIR/downloads/setup-macos.sh"
 install -o claudeoff -g claudeoff -m 0644 /tmp/claudeoff-downloads/* "$DATA_DIR/downloads/"
 rm -rf /tmp/claudeoffd /tmp/server.toml /tmp/claudeoffd.service /tmp/claudeoff-downloads
 systemctl daemon-reload

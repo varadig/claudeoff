@@ -139,3 +139,5 @@ details.panel[open] summary { margin-bottom: 10px; }
   .defs { grid-template-columns: 1fr; }
   .defs dd { margin-bottom: 8px; }
 }
+
+.notice { background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 8px 12px; }

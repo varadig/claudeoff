@@ -13,8 +13,9 @@ import (
 
 // Options are the server's limits.
 type Options struct {
-	MaxUploadBytes  int64 // size limit of the bundle
-	MaxUnpackedSize int64 // limit of the unpacked content (against gzip bombs)
+	MaxUploadBytes  int64  // size limit of the bundle
+	MaxUnpackedSize int64  // limit of the unpacked content (against gzip bombs)
+	Enrollment      string // EnrollOff | EnrollWindow | EnrollOpen; "" = EnrollWindow
 }
 
 // Server holds the API handlers.
@@ -23,10 +24,14 @@ type Server struct {
 	log     *slog.Logger
 	opt     Options
 	started time.Time
+	limiter openLimiter
 }
 
 // New assembles the server.
 func New(st *store.Store, log *slog.Logger, opt Options) *Server {
+	if opt.Enrollment == "" {
+		opt.Enrollment = EnrollWindow
+	}
 	return &Server{store: st, log: log, opt: opt, started: time.Now()}
 }
 
@@ -35,6 +40,7 @@ func New(st *store.Store, log *slog.Logger, opt Options) *Server {
 func (s *Server) Handler(dashboard http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
+	mux.HandleFunc("POST /api/v1/enroll", s.enroll)
 	mux.HandleFunc("POST /api/v1/handoffs", s.requireDevice(s.createHandoff))
 	mux.HandleFunc("GET /api/v1/handoffs", s.requireDevice(s.listHandoffs))
 	mux.HandleFunc("GET /api/v1/handoffs/{id}", s.requireDevice(s.getHandoff))
@@ -60,7 +66,7 @@ func (s *Server) Handler(dashboard http.Handler) http.Handler {
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, protocol.Health{
-		Version: version.Version, APIVersion: protocol.APIVersion,
+		Service: protocol.ServiceName, Version: version.Version, APIVersion: protocol.APIVersion,
 		UptimeSec: int64(time.Since(s.started).Seconds()),
 	})
 }

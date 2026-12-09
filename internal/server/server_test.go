@@ -28,6 +28,10 @@ func TestLoadConfig(t *testing.T) {
 	if _, err := LoadConfig(p, true); err == nil || !strings.Contains(err.Error(), "listn") {
 		t.Errorf("mistyped key: %v", err)
 	}
+	os.WriteFile(p, []byte("enrollment = \"sometimes\"\n"), 0o600)
+	if _, err := LoadConfig(p, true); err == nil || !strings.Contains(err.Error(), "enrollment") {
+		t.Errorf("invalid enrollment mode: %v", err)
+	}
 	os.WriteFile(p, []byte("max_upload_mb = 0\n"), 0o600)
 	if _, err := LoadConfig(p, true); err == nil {
 		t.Error("invalid value")
@@ -82,5 +86,23 @@ func TestServeRefusesPublicListen(t *testing.T) {
 	}
 	if code, _, _ := run(t, "ismeretlen"); code != 2 {
 		t.Error("unknown command exits with 2")
+	}
+}
+
+func TestEnrollCommands(t *testing.T) {
+	t.Setenv("CLAUDEOFF_CONFIG", "")
+	data := t.TempDir()
+	if _, out, _ := run(t, "enroll", "status", "--data", data); !strings.Contains(out, "closed") {
+		t.Errorf("initial status: %q", out)
+	}
+	if code, _, errs := run(t, "enroll", "open", "--ttl", "5m", "--count", "2", "--data", data); code != 0 {
+		t.Fatalf("open: %s", errs)
+	}
+	if _, out, _ := run(t, "enroll", "status", "--data", data); !strings.Contains(out, "2 slot") {
+		t.Errorf("status after open: %q", out)
+	}
+	run(t, "enroll", "close", "--data", data)
+	if _, out, _ := run(t, "enroll", "status", "--data", data); !strings.Contains(out, "closed") {
+		t.Errorf("status after close: %q", out)
 	}
 }

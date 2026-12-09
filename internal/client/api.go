@@ -84,6 +84,17 @@ func (a *API) Health(ctx context.Context) (protocol.Health, error) {
 	return h, err
 }
 
+// Enroll registers this machine on the server (no token needed) and returns the new token.
+func (a *API) Enroll(ctx context.Context, name string) (protocol.EnrollResponse, error) {
+	body, err := json.Marshal(protocol.EnrollRequest{Name: name})
+	if err != nil {
+		return protocol.EnrollResponse{}, err
+	}
+	var out protocol.EnrollResponse
+	_, err = a.do(ctx, "POST", "/api/v1/enroll", strings.NewReader(string(body)), "application/json", &out)
+	return out, err
+}
+
 // WhoAmI returns the device the token belongs to.
 func (a *API) WhoAmI(ctx context.Context) (protocol.Device, error) {
 	var d protocol.Device

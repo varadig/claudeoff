@@ -29,6 +29,8 @@ Usage:
   claudeoffd device add <name> [--data D]                      add a machine, print its token
   claudeoffd device revoke <name> [--data D]                   revoke a machine's token
   claudeoffd device list [--data D]                            list the machines
+  claudeoffd enroll open [--ttl 10m] [--count 1]               let machines register themselves (setup script / claudeoff enroll)
+  claudeoffd enroll close|status
   claudeoffd version
 `
 
@@ -44,6 +46,8 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		err = serve(args, stderr)
 	case "device":
 		err = device(args, stdout)
+	case "enroll":
+		err = enroll(args, stdout)
 	case "version":
 		fmt.Fprintln(stdout, "claudeoffd", version.Version)
 	case "help", "-h", "--help":
@@ -109,11 +113,12 @@ func serve(args []string, stderr io.Writer) error {
 	}
 	defer st.Close()
 
-	srv := api.New(st, log, api.Options{MaxUploadBytes: c.MaxUploadMB << 20, MaxUnpackedSize: c.MaxUnpackedMB << 20})
+	srv := api.New(st, log, api.Options{MaxUploadBytes: c.MaxUploadMB << 20, MaxUnpackedSize: c.MaxUnpackedMB << 20, Enrollment: c.Enrollment})
 	dash, err := web.New(st, log, filepath.Join(c.DataDir, "downloads"))
 	if err != nil {
 		return err
 	}
+	dash.SetEnrollmentMode(c.Enrollment)
 	ln, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
@@ -137,6 +142,73 @@ func serve(args []string, stderr io.Writer) error {
 	defer cancel()
 	if err := hs.Shutdown(shCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	return nil
+}
+
+func enroll(args []string, stdout io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("missing subcommand: enroll open|close|status")
+	}
+	sub, rest := args[0], args[1:]
+	ttl, count := 10*time.Minute, 1
+	extra := flag.NewFlagSet("enroll", flag.ContinueOnError)
+	extra.DurationVar(&ttl, "ttl", ttl, "how long the window stays open")
+	extra.IntVar(&count, "count", count, "how many machines may register")
+	// Shared flags (--config/--data/--listen) are parsed by loadFlags; split ours off first.
+	var own, shared []string
+	for i := 0; i < len(rest); i++ {
+		if rest[i] == "--ttl" || rest[i] == "--count" {
+			if i+1 < len(rest) {
+				own = append(own, rest[i], rest[i+1])
+				i++
+				continue
+			}
+		}
+		shared = append(shared, rest[i])
+	}
+	if err := extra.Parse(own); err != nil {
+		return err
+	}
+	c, _, err := loadFlags("enroll "+sub, shared)
+	if err != nil {
+		return err
+	}
+	if err := checkDataOwner(c.DataDir); err != nil {
+		return err
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, c.DataDir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	switch sub {
+	case "open":
+		if c.Enrollment != "window" {
+			fmt.Fprintf(stdout, "Note: server.toml has enrollment = %q, so the window has no effect.\n", c.Enrollment)
+		}
+		if err := st.OpenEnrollment(ctx, ttl, count); err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "Enrollment is open for %s, for %d machine(s). Run the setup script on the new machine now.\n", ttl, count)
+	case "close":
+		if err := st.CloseEnrollment(ctx); err != nil {
+			return err
+		}
+		fmt.Fprintln(stdout, "Enrollment closed.")
+	case "status":
+		w, err := st.Enrollment(ctx)
+		if err != nil {
+			return err
+		}
+		if w.Open {
+			fmt.Fprintf(stdout, "open until %s, %d slot(s) left (mode: %s)\n", w.ExpiresAt.Local().Format("15:04:05"), w.Remaining, c.Enrollment)
+		} else {
+			fmt.Fprintf(stdout, "closed (mode: %s)\n", c.Enrollment)
+		}
+	default:
+		return fmt.Errorf("unknown subcommand: enroll %s", sub)
 	}
 	return nil
 }
