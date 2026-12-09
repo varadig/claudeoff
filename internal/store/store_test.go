@@ -107,13 +107,18 @@ func TestHandoffLifecycle(t *testing.T) {
 	win, _, _ := s.AddDevice(ctx, "win")
 	sess := "11111111-2222-4333-8444-555555555555"
 
-	id1, sup, err := s.CreateHandoff(ctx, mac, meta(sess, "wanderer", "Első", warning.DirtyTree, warning.DirtyTree, warning.Unpushed))
+	m1 := meta(sess, "wanderer", "Első", warning.DirtyTree, warning.DirtyTree, warning.Unpushed)
+	m1.ContextTokens = 182000
+	id1, sup, err := s.CreateHandoff(ctx, mac, m1)
 	if err != nil || len(sup) != 0 {
 		t.Fatalf("Create: %v %v", err, sup)
 	}
 	h, err := s.Handoff(ctx, id1)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if h.ContextTokens != 182000 {
+		t.Errorf("context tokens not stored: %d", h.ContextTokens)
 	}
 	if h.Status != protocol.StatusWaiting || h.Device != "mac" || h.Project.Key != "github.com/demo/wanderer" ||
 		h.Project.DisplayName != "wanderer" || !h.Project.IsGitHub || len(h.Warnings) != 2 || h.Git.Branch != "main" ||

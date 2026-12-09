@@ -59,7 +59,7 @@ func setup(t *testing.T) (http.Handler, *store.Store, string) {
 		SessionID: sid, Cwd: "/Users/demo/Develop/Wanderer", OS: "darwin", Title: "Cím " + xss,
 		FirstPrompt: xss, Git: gitinfo.Info{IsRepo: true, ProjectKey: "wanderer", Branch: "main"},
 		Warnings:     []warning.Warning{{Code: warning.NoGitHubRemote, Message: "no GitHub " + xss, Hint: "to do"}},
-		BundleSHA256: sha, BundleSize: int64(buf.Len()),
+		BundleSHA256: sha, BundleSize: int64(buf.Len()), ContextTokens: 182000,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -98,13 +98,13 @@ func TestPagesRenderAndEscape(t *testing.T) {
 		}
 	}
 	list := get(h, "/").Body.String()
-	for _, want := range []string{"No GitHub repo", "mac-intel", "wanderer", "waiting"} {
+	for _, want := range []string{"No GitHub repo", "mac-intel", "wanderer", "waiting", "context ~182k", "warn-text"} {
 		if !strings.Contains(list, want) {
 			t.Errorf("missing from the list: %q", want)
 		}
 	}
 	det := get(h, "/h/"+id).Body.String()
-	for _, want := range []string{"claudeoff pull " + id + " --resume", "válasz", "1 tool call(s)", "Bash", "What to do"} {
+	for _, want := range []string{"claudeoff pull " + id + " --resume", "válasz", "1 tool call(s)", "Bash", "What to do", "~182k tokens", "consider /compact"} {
 		if !strings.Contains(det, want) {
 			t.Errorf("missing from the details: %q", want)
 		}

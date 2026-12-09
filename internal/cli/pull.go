@@ -110,6 +110,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 	}
 	ui.Printf("%s %s\n", ui.c(cBold, "Handoff:"), clipRunes(orDash(h.Title), 70))
 	ui.Printf("  %s · %s · from %s · state as of: %s\n", short(h.ID), h.Project.DisplayName, h.Device, fmtTimePtr(h.SessionLastTS))
+	ui.contextLine(h.ContextTokens, false, false)
 	if !h.BundleAvailable {
 		return fmt.Errorf("the bundle of this handoff was already deleted from the server (retention period)")
 	}

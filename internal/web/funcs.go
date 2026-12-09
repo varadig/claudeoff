@@ -57,6 +57,8 @@ var funcs = template.FuncMap{
 	"osLabel":     func(s string) string { return labelOr(osLabels, s) },
 	"short":       func(s string) string { return clip(s, 8) },
 	"bytes":       humanBytes,
+	"tokens":      protocol.FormatTokens,
+	"largeCtx":    func(n int) bool { return n >= protocol.ContextLargeTokens },
 	"lastPickup": func(ps []protocol.Pickup) string {
 		if len(ps) == 0 {
 			return ""

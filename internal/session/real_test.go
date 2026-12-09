@@ -17,7 +17,7 @@ func TestRealSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	dirs, _ := filepath.Glob(filepath.Join(ProjectsDir(home), "*"))
-	var sessions, bad, encMatch, encMismatch, noTitle int
+	var sessions, bad, encMatch, encMismatch, noTitle, noContext, largeContext, maxContext int
 	for _, d := range dirs {
 		files, err := List(d)
 		if err != nil {
@@ -33,6 +33,13 @@ func TestRealSessions(t *testing.T) {
 			if s.Title == "" {
 				noTitle++
 			}
+			switch {
+			case s.ContextTokens == 0:
+				noContext++
+			case s.ContextTokens >= 150_000:
+				largeContext++
+			}
+			maxContext = max(maxContext, s.ContextTokens)
 			if s.ProjectCwd() != "" {
 				// For a copied session (e.g. brought from Windows) the cwd does not belong to the directory name.
 				if EncodeCwd(s.ProjectCwd()) == filepath.Base(d) {
@@ -43,6 +50,7 @@ func TestRealSessions(t *testing.T) {
 			}
 		}
 	}
+	t.Logf("context: unknown %d, large (>=150k) %d, max %d", noContext, largeContext, maxContext)
 	t.Logf("sessions: %d, bad lines: %d, untitled: %d, encoding matches: %d, differs (copied?): %d",
 		sessions, bad, noTitle, encMatch, encMismatch)
 }

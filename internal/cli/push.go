@@ -68,6 +68,7 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	ui.Printf("  id %s · %d messages · state as of: %s (%s)\n", f.ID, sum.MsgCount,
 		fmtTime(sum.LastTS), ago(sum.LastTS, time.Now()))
 	ui.Printf("  project: %s\n", projectDir)
+	ui.contextLine(sum.ContextTokens, sum.JustCompacted, true)
 
 	git, err := gitinfo.Collect(ctx, projectDir)
 	if err != nil {
@@ -106,7 +107,7 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 		SessionID: f.ID, Cwd: projectDir, OS: runtime.GOOS, Arch: runtime.GOARCH,
 		SessionFirstTS: sum.FirstTS, SessionLastTS: sum.LastTS, ClaudeVersion: sum.ClaudeVersion,
 		Title: sum.Title, FirstPrompt: sum.FirstPrompt, LastUserMsg: sum.LastUserMsg,
-		LastAssistantMsg: sum.LastAssistantMsg, MsgCount: sum.MsgCount, Git: git, Warnings: ws,
+		LastAssistantMsg: sum.LastAssistantMsg, MsgCount: sum.MsgCount, ContextTokens: sum.ContextTokens, Git: git, Warnings: ws,
 		Note: *note, HasHistory: opt.HistoryDir != "", BundleSHA256: sha, BundleSize: size,
 	}
 	ui.Printf("Uploading (%s)… ", humanBytes(size))

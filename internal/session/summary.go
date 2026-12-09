@@ -25,8 +25,14 @@ type Summary struct {
 	LastUserMsg      string
 	LastAssistantMsg string
 	MsgCount         int // non-sidechain user + assistant lines
-	Lines            int
-	BadLines         int // unparseable lines (left unchanged)
+	// ContextTokens is the size of the model context at the last assistant reply: input + cache
+	// read + cache creation tokens from its usage. 0 = unknown (no reply yet, or the session was
+	// compacted since the last reply).
+	ContextTokens int
+	// JustCompacted: the last thing in the session was a compaction, so the next reply will start from a small context.
+	JustCompacted bool
+	Lines         int
+	BadLines      int // unparseable lines (left unchanged)
 }
 
 const (
@@ -37,6 +43,7 @@ const (
 // record describes only the fields we use; every other field is ignored.
 type record struct {
 	Type             string          `json:"type"`
+	Subtype          string          `json:"subtype"`
 	SessionID        string          `json:"sessionId"`
 	Cwd              string          `json:"cwd"`
 	GitBranch        string          `json:"gitBranch"`
@@ -48,6 +55,11 @@ type record struct {
 	ToolUseResult    json.RawMessage `json:"toolUseResult"`
 	Message          *struct {
 		Content json.RawMessage `json:"content"`
+		Usage   *struct {
+			Input         int `json:"input_tokens"`
+			CacheRead     int `json:"cache_read_input_tokens"`
+			CacheCreation int `json:"cache_creation_input_tokens"`
+		} `json:"usage"`
 	} `json:"message"`
 	CustomTitle  string `json:"customTitle"`
 	AITitle      string `json:"aiTitle"`
@@ -151,7 +163,14 @@ func (s *Summary) apply(rec *record) {
 			s.LastTS = ts
 		}
 	}
-	if rec.IsSidechain || rec.Message == nil {
+	if rec.IsSidechain {
+		return
+	}
+	if rec.Type == "system" && rec.Subtype == "compact_boundary" {
+		s.ContextTokens, s.JustCompacted = 0, true
+		return
+	}
+	if rec.Message == nil {
 		return
 	}
 	switch rec.Type {
@@ -165,6 +184,11 @@ func (s *Summary) apply(rec *record) {
 		}
 	case "assistant":
 		s.MsgCount++
+		if u := rec.Message.Usage; u != nil {
+			if n := u.Input + u.CacheRead + u.CacheCreation; n > 0 {
+				s.ContextTokens, s.JustCompacted = n, false
+			}
+		}
 		if t := contentText(rec.Message.Content); t != "" {
 			s.LastAssistantMsg = excerpt(t, excerptMaxRunes)
 		}

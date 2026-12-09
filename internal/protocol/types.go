@@ -38,6 +38,7 @@ type HandoffMeta struct {
 	LastUserMsg      string            `json:"last_user_msg"`
 	LastAssistantMsg string            `json:"last_assistant_msg"`
 	MsgCount         int               `json:"msg_count"`
+	ContextTokens    int               `json:"context_tokens"` // model context size at the last reply; 0 = unknown
 	Git              gitinfo.Info      `json:"git"`
 	Warnings         []warning.Warning `json:"warnings"`
 	Note             string            `json:"note"`
@@ -89,6 +90,7 @@ type Handoff struct {
 	LastUserMsg      string            `json:"last_user_msg"`
 	LastAssistantMsg string            `json:"last_assistant_msg"`
 	MsgCount         int               `json:"msg_count"`
+	ContextTokens    int               `json:"context_tokens"`
 	ClaudeVersion    string            `json:"claude_version"`
 	Note             string            `json:"note,omitempty"`
 	HasPatch         bool              `json:"has_patch"`

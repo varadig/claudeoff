@@ -95,6 +95,8 @@ CREATE VIRTUAL TABLE handoffs_fts USING fts5(
 	// 2: preview of the last messages; computed at upload, because unpacking a large bundle
 	// takes seconds on the Pi.
 	`ALTER TABLE handoffs ADD COLUMN preview_json TEXT;`,
+	// 3: model context size at the last reply (0 = unknown, e.g. handoffs from before this column).
+	`ALTER TABLE handoffs ADD COLUMN context_tokens INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

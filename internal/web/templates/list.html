@@ -48,7 +48,7 @@
       <div class="times">
         <span title="{{exactPtr .SessionLastTS}}">state: <b>{{agoPtr .SessionLastTS}}</b></span>
         <span title="{{exact .CreatedAt}}">arrived: {{ago .CreatedAt}}</span>
-        <span>{{.MsgCount}} messages · {{bytes .BundleSize}}</span>
+        <span>{{.MsgCount}} messages · {{bytes .BundleSize}}{{if .ContextTokens}} · <span{{if largeCtx .ContextTokens}} class="warn-text" title="Large context: resuming re-reads all of it uncached"{{end}}>context ~{{tokens .ContextTokens}}</span>{{end}}</span>
       </div>
       {{if .Warnings}}<div class="warns">{{range .Warnings}}<span class="badge {{warnClass (printf "%s" .Code)}}" title="{{warnMessage (printf "%s" .Code)}}">{{warnLabel (printf "%s" .Code)}}</span>{{end}}</div>{{end}}
     </a>

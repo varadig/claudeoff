@@ -33,6 +33,7 @@
       <dt>From</dt><dd><b>{{$h.Device}}</b>{{if $h.DeviceOS}} · {{osLabel $h.DeviceOS}}{{end}}</dd>
       <dt>Directory</dt><dd class="mono">{{$h.Cwd}}</dd>
       <dt>Messages</dt><dd>{{$h.MsgCount}}</dd>
+      <dt>Context</dt><dd>{{if $h.ContextTokens}}~{{tokens $h.ContextTokens}} tokens{{if largeCtx $h.ContextTokens}} · <span class="warn-text">large: the first reply after resuming re-reads all of it uncached; consider /compact before the next push</span>{{end}}{{else}}unknown{{end}}</dd>
       <dt>Claude Code</dt><dd>{{if $h.ClaudeVersion}}{{$h.ClaudeVersion}}{{else}}–{{end}}</dd>
       <dt>Bundle</dt><dd>{{bytes $h.BundleSize}}{{if $h.HasHistory}} · with rewind data{{end}}{{if $h.HasPatch}} · with patch{{end}}{{if not $h.BundleAvailable}} · <span class="bad-text">deleted</span>{{end}}</dd>
       <dt>Session id</dt><dd class="mono">{{$h.SessionID}}</dd>

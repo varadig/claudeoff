@@ -47,12 +47,12 @@ func (s *Store) CreateHandoff(ctx context.Context, dev protocol.Device, m protoc
 		res, err := tx.ExecContext(ctx, `INSERT INTO handoffs (id, session_id, project_id, device_id, created_at,
 			session_last_ts, cwd, os, git_branch, git_commit, git_dirty, git_ahead, git_behind, git_json,
 			has_patch, has_history, title, first_prompt, last_user_msg, last_assistant_msg, msg_count,
-			claude_version, note, blob_sha256, blob_size, status)
-			VALUES (?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?,?, 'waiting')`,
+			context_tokens, claude_version, note, blob_sha256, blob_size, status)
+			VALUES (?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?, ?, ?,?,?,?, 'waiting')`,
 			id, m.SessionID, projectID, dev.ID, ms(s.now()),
 			nullMS(m.SessionLastTS), m.Cwd, m.OS, m.Git.Branch, m.Git.Commit, m.Git.DirtyCount, m.Git.Ahead, m.Git.Behind, string(gitJSON),
 			m.HasPatch, m.HasHistory, m.Title, m.FirstPrompt, m.LastUserMsg, m.LastAssistantMsg, m.MsgCount,
-			m.ClaudeVersion, m.Note, m.BundleSHA256, m.BundleSize)
+			max(m.ContextTokens, 0), m.ClaudeVersion, m.Note, m.BundleSHA256, m.BundleSize)
 		if err != nil {
 			return err
 		}
@@ -147,7 +147,7 @@ func (s *Store) Archive(ctx context.Context, id string) error {
 
 const handoffCols = `SELECT h.seq, h.id, h.session_id, p.key, p.display_name, p.remote_url, p.is_github,
 	d.name, d.os, h.created_at, h.session_last_ts, h.cwd, h.git_json, h.title, h.first_prompt,
-	h.last_user_msg, h.last_assistant_msg, h.msg_count, h.claude_version, h.note, h.has_patch,
+	h.last_user_msg, h.last_assistant_msg, h.msg_count, h.context_tokens, h.claude_version, h.note, h.has_patch,
 	h.has_history, h.blob_sha256, h.blob_size, h.blob_deleted_at, h.status
 	FROM handoffs h JOIN projects p ON p.id = h.project_id JOIN devices d ON d.id = h.device_id`
 
@@ -168,7 +168,7 @@ func scanHandoffRow(r scanner) (handoffRow, error) {
 	var gitJSON string
 	err := r.Scan(&h.seq, &h.ID, &h.SessionID, &h.Project.Key, &h.Project.DisplayName, &h.Project.RemoteURL,
 		&h.Project.IsGitHub, &h.Device, &h.DeviceOS, &created, &lastTS, &h.Cwd, &gitJSON, &h.Title, &h.FirstPrompt,
-		&h.LastUserMsg, &h.LastAssistantMsg, &h.MsgCount, &h.ClaudeVersion, &h.Note, &h.HasPatch,
+		&h.LastUserMsg, &h.LastAssistantMsg, &h.MsgCount, &h.ContextTokens, &h.ClaudeVersion, &h.Note, &h.HasPatch,
 		&h.HasHistory, &h.BundleSHA256, &h.BundleSize, &blobDeleted, &h.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, ErrNotFound

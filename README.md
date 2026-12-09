@@ -73,6 +73,14 @@ The dashboard (`http://cod.lan`) shows every handoff: source machine, project, b
 arrived and **how old the session state is**, status (waiting / picked up by … / superseded / archived)
 and the warnings, with full-text search and filters.
 
+### Context size
+
+`push`, `pull` and the dashboard show how large the model context of a session is (read from the token
+usage Claude Code records, no model call involved). A large context (150k+ tokens) is re-read uncached on
+the first reply after resuming on another machine, so `push` suggests running `/compact` in Claude Code
+first; the compaction is part of the session file and travels with it. `claudeoff` never compacts or
+rewrites a session itself.
+
 ### Warnings
 
 | Code | Meaning |
