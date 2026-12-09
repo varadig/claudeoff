@@ -22,13 +22,13 @@ import (
 	"github.com/varadig/claudeoff/internal/web"
 )
 
-const usage = `claudeoffd — claudeoff szerver (csak helyi hálózat)
+const usage = `claudeoffd — claudeoff server (local network only)
 
-Használat:
-  claudeoffd [serve] [--config F] [--data D] [--listen CÍM]   szerver indítása
-  claudeoffd device add <név> [--data D]                     új gép, token kiírása
-  claudeoffd device revoke <név> [--data D]                  gép tokenjének visszavonása
-  claudeoffd device list [--data D]                          gépek listája
+Usage:
+  claudeoffd [serve] [--config F] [--data D] [--listen ADDR]   start the server
+  claudeoffd device add <name> [--data D]                      add a machine, print its token
+  claudeoffd device revoke <name> [--data D]                   revoke a machine's token
+  claudeoffd device list [--data D]                            list the machines
   claudeoffd version
 `
 
@@ -53,7 +53,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "hiba:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
 	return 0
@@ -63,9 +63,9 @@ func Main(args []string, stdout, stderr io.Writer) int {
 // Precedence: flag > env > config file > default.
 func loadFlags(name string, args []string) (Config, *flag.FlagSet, error) {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	cfgPath := fs.String("config", "", "konfigfájl (alap: "+DefaultConfigPath+", ha létezik)")
-	data := fs.String("data", "", "data könyvtár")
-	listen := fs.String("listen", "", "listen cím, pl. 192.168.1.10:7777")
+	cfgPath := fs.String("config", "", "config file (default: "+DefaultConfigPath+", if it exists)")
+	data := fs.String("data", "", "data directory")
+	listen := fs.String("listen", "", "listen address, e.g. 192.168.1.10:7777")
 	if err := fs.Parse(args); err != nil {
 		return Config{}, fs, err
 	}
@@ -124,7 +124,7 @@ func serve(args []string, stderr io.Writer) error {
 		IdleTimeout:       2 * time.Minute,
 		// No ReadTimeout/WriteTimeout: a bundle of several hundred MB must get through slower Wi-Fi too.
 	}
-	log.Info("claudeoffd indul", "version", version.Version, "listen", ln.Addr().String(), "data", c.DataDir)
+	log.Info("claudeoffd starting", "version", version.Version, "listen", ln.Addr().String(), "data", c.DataDir)
 	errc := make(chan error, 1)
 	go func() { errc <- hs.Serve(ln) }()
 	select {
@@ -132,7 +132,7 @@ func serve(args []string, stderr io.Writer) error {
 		return err
 	case <-ctx.Done():
 	}
-	log.Info("leállás")
+	log.Info("shutting down")
 	shCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := hs.Shutdown(shCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -143,7 +143,7 @@ func serve(args []string, stderr io.Writer) error {
 
 func device(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("hiányzó alparancs: device add|revoke|list")
+		return errors.New("missing subcommand: device add|revoke|list")
 	}
 	sub, rest := args[0], args[1:]
 	// The name may come before or after the flags.
@@ -171,41 +171,41 @@ func device(args []string, stdout io.Writer) error {
 	switch sub {
 	case "add":
 		if name == "" {
-			return errors.New("hiányzó gépnév: claudeoffd device add <név>")
+			return errors.New("missing machine name: claudeoffd device add <name>")
 		}
 		d, token, err := st.AddDevice(ctx, name)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "Gép felvéve: %s (id %d)\n\nA token csak most látható, a szerver nem tárolja. A gépen futtasd:\n\n  claudeoff login http://cod.lan %s\n", d.Name, d.ID, token)
+		fmt.Fprintf(stdout, "Machine added: %s (id %d)\n\nThe token is shown only now, the server does not store it. On the machine run:\n\n  claudeoff login http://<server> %s\n", d.Name, d.ID, token)
 	case "revoke":
 		if name == "" {
-			return errors.New("hiányzó gépnév: claudeoffd device revoke <név>")
+			return errors.New("missing machine name: claudeoffd device revoke <name>")
 		}
 		if err := st.RevokeDevice(ctx, name); err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "A(z) %s gép tokenje visszavonva.\n", name)
+		fmt.Fprintf(stdout, "The token of machine %s was revoked.\n", name)
 	case "list":
 		ds, err := st.Devices(ctx)
 		if err != nil {
 			return err
 		}
 		tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(tw, "NÉV\tOS\tFELVÉVE\tUTOLJÁRA\tÁLLAPOT")
+		fmt.Fprintln(tw, "NAME\tOS\tADDED\tLAST SEEN\tSTATE")
 		for _, d := range ds {
-			seen, state := "-", "aktív"
+			seen, state := "-", "active"
 			if d.LastSeenAt != nil {
 				seen = d.LastSeenAt.Local().Format("2006-01-02 15:04")
 			}
 			if d.RevokedAt != nil {
-				state = "visszavonva " + d.RevokedAt.Local().Format("2006-01-02")
+				state = "revoked " + d.RevokedAt.Local().Format("2006-01-02")
 			}
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", d.Name, d.OS+"/"+d.Arch, d.CreatedAt.Local().Format("2006-01-02"), seen, state)
 		}
 		return tw.Flush()
 	default:
-		return fmt.Errorf("ismeretlen alparancs: device %s", sub)
+		return fmt.Errorf("unknown subcommand: device %s", sub)
 	}
 	return nil
 }

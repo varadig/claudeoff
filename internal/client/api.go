@@ -39,7 +39,7 @@ type APIError struct {
 	Message string
 }
 
-func (e *APIError) Error() string { return fmt.Sprintf("szerver hiba (%d): %s", e.Status, e.Message) }
+func (e *APIError) Error() string { return fmt.Sprintf("server error (%d): %s", e.Status, e.Message) }
 
 func (a *API) do(ctx context.Context, method, path string, body io.Reader, contentType string, out any) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, a.Base+path, body)
@@ -56,7 +56,7 @@ func (a *API) do(ctx context.Context, method, path string, body io.Reader, conte
 	req.Header.Set("X-Claudeoff-Arch", runtime.GOARCH)
 	resp, err := a.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("a szerver nem érhető el (%s): %w", a.Base, err)
+		return nil, fmt.Errorf("the server is not reachable (%s): %w", a.Base, err)
 	}
 	if resp.StatusCode >= 300 {
 		defer resp.Body.Close()
@@ -79,7 +79,7 @@ func (a *API) Health(ctx context.Context) (protocol.Health, error) {
 	var h protocol.Health
 	_, err := a.do(ctx, "GET", "/api/v1/health", nil, "", &h)
 	if err == nil && h.APIVersion != protocol.APIVersion {
-		err = fmt.Errorf("inkompatibilis szerver: API v%d, a CLI v%d-t vár (frissítsd a régebbit)", h.APIVersion, protocol.APIVersion)
+		err = fmt.Errorf("incompatible server: API v%d, the CLI expects v%d (update the older one)", h.APIVersion, protocol.APIVersion)
 	}
 	return h, err
 }
@@ -122,7 +122,7 @@ func (a *API) Push(ctx context.Context, meta protocol.HandoffMeta, bundlePath st
 		pw.CloseWithError(err)
 	}()
 	_, err = a.do(ctx, "POST", "/api/v1/handoffs", pr, mw.FormDataContentType(), &out)
-	pr.CloseWithError(errors.New("kész"))
+	pr.CloseWithError(errors.New("done"))
 	return out, err
 }
 

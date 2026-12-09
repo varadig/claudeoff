@@ -13,7 +13,7 @@ import (
 )
 
 // ErrNoGitBinary: git is not installed, so the state cannot be determined.
-var ErrNoGitBinary = errors.New("a git nincs telepítve vagy nincs a PATH-on")
+var ErrNoGitBinary = errors.New("git is not installed or not on the PATH")
 
 // Info is the git state of a working directory.
 type Info struct {

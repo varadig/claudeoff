@@ -38,12 +38,12 @@ type pullOpts struct {
 func cmdPull(ctx context.Context, ui *UI, args []string) error {
 	fs := newFlags("pull", ui)
 	var o pullOpts
-	fs.BoolVar(&o.latest, "latest", false, "a legutóbbi (várakozó) handoff")
-	fs.StringVar(&o.project, "project", "", "projekt kulcs, vagy . = az aktuális mappa projektje")
-	fs.StringVar(&o.into, "into", "", "célmappa (a projekt helyi mappája)")
-	fs.BoolVar(&o.resume, "resume", false, "utána indítsa a claude --resume-ot")
-	fs.BoolVar(&o.force, "force", false, "eltérő helyi session felülírása (.bak mentés után)")
-	fs.BoolVar(&o.yes, "yes", false, "ne kérdezzen")
+	fs.BoolVar(&o.latest, "latest", false, "the latest (waiting) handoff")
+	fs.StringVar(&o.project, "project", "", "project key, or . = the project of the current directory")
+	fs.StringVar(&o.into, "into", "", "target directory (the local directory of the project)")
+	fs.BoolVar(&o.resume, "resume", false, "then start claude --resume")
+	fs.BoolVar(&o.force, "force", false, "overwrite a differing local session (after a .bak backup)")
+	fs.BoolVar(&o.yes, "yes", false, "do not ask questions")
 	if err := fs.Parse(reorder(args)); err != nil {
 		return err
 	}
@@ -57,8 +57,8 @@ func cmdPull(ctx context.Context, ui *UI, args []string) error {
 func cmdResume(ctx context.Context, ui *UI, args []string) error {
 	fs := newFlags("resume", ui)
 	o := pullOpts{latest: true, project: ".", resume: true}
-	fs.StringVar(&o.into, "into", "", "célmappa")
-	fs.BoolVar(&o.force, "force", false, "eltérő helyi session felülírása (.bak mentés után)")
+	fs.StringVar(&o.into, "into", "", "target directory")
+	fs.BoolVar(&o.force, "force", false, "overwrite a differing local session (after a .bak backup)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -109,9 +109,9 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		return err
 	}
 	ui.Printf("%s %s\n", ui.c(cBold, "Handoff:"), clipRunes(orDash(h.Title), 70))
-	ui.Printf("  %s · %s · %s gépről · mikori állapot: %s\n", short(h.ID), h.Project.DisplayName, h.Device, fmtTimePtr(h.SessionLastTS))
+	ui.Printf("  %s · %s · from %s · state as of: %s\n", short(h.ID), h.Project.DisplayName, h.Device, fmtTimePtr(h.SessionLastTS))
 	if !h.BundleAvailable {
-		return fmt.Errorf("ennek a handoffnak a csomagja már törölve van a szerverről (megőrzési idő)")
+		return fmt.Errorf("the bundle of this handoff was already deleted from the server (retention period)")
 	}
 
 	// Of the warnings recorded on the source machine, those about the code still matter here.
@@ -123,7 +123,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		}
 	}
 	if len(srcWarn) > 0 {
-		ui.Printf("\n%s", ui.c(cBold, "A forrásgépen feltöltéskor:"))
+		ui.Printf("\n%s", ui.c(cBold, "On the source machine at push time:"))
 		ui.Warnings(srcWarn)
 	}
 
@@ -131,7 +131,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 	if err != nil {
 		return err
 	}
-	ui.Printf("  célmappa: %s\n", ui.c(cBold, target))
+	ui.Printf("  target directory: %s\n", ui.c(cBold, target))
 	gitAdvice(ctx, ui, h, target)
 	if local, err := session.LocalClaudeVersion(ctx); err == nil {
 		if w := warning.Version(h.ClaudeVersion, local); w != nil {
@@ -145,7 +145,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	ui.Printf("Letöltés (%s)… ", humanBytes(h.BundleSize))
+	ui.Printf("Downloading (%s)… ", humanBytes(h.BundleSize))
 	hasher := sha256.New()
 	hdrSHA, err := api.Download(ctx, h.ID, io.MultiWriter(tmp, hasher))
 	if cerr := tmp.Close(); err == nil {
@@ -158,9 +158,9 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 	got := hex.EncodeToString(hasher.Sum(nil))
 	if got != h.BundleSHA256 || (hdrSHA != "" && hdrSHA != got) {
 		ui.Printf("\n")
-		return fmt.Errorf("sérült letöltés: az sha256 nem egyezik (várt %s, kapott %s)", short(h.BundleSHA256), short(got))
+		return fmt.Errorf("corrupt download: sha256 mismatch (expected %s, got %s)", short(h.BundleSHA256), short(got))
 	}
-	ui.Printf("%s\n", ui.c(cGreen, "kész, sha256 rendben"))
+	ui.Printf("%s\n", ui.c(cGreen, "done, sha256 ok"))
 
 	staging, err := os.MkdirTemp("", "claudeoff-stage-*")
 	if err != nil {
@@ -181,9 +181,9 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 	pdir := filepath.Join(session.ProjectsDir(home), session.EncodeCwd(target))
 	if existing, err := session.Find(home, h.SessionID); err == nil {
 		if existing.ProjectDir != pdir {
-			ui.Printf("%s ez a session helyben egy másik projektmappában is megvan: %s\n", ui.c(cYellow, "!"), existing.ProjectDir)
+			ui.Printf("%s this session also exists locally in another project directory: %s\n", ui.c(cYellow, "!"), existing.ProjectDir)
 		} else if act := session.DetectActivity(home, existing, time.Now()); act.Active && act.PID != 0 {
-			return fmt.Errorf("a session épp fut ezen a gépen (%s); előbb lépj ki belőle", act.Reason)
+			return fmt.Errorf("the session is running on this machine (%s); exit it first", act.Reason)
 		}
 	}
 	sum, _ := session.SummarizeFile(session.File{ID: h.SessionID, JSONL: ex.JSONL})
@@ -191,38 +191,38 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 	res, err := bundle.Install(ex, bundle.InstallOptions{ClaudeHome: home, ProjectDir: pdir, SessionID: h.SessionID,
 		Mapper: mapper, Force: o.force, Now: time.Now()})
 	if errors.Is(err, bundle.ErrConflict) {
-		return fmt.Errorf("%w:\n  %s\n  Valószínűleg ezen a gépen is folytattad. Felülírás (a helyi változat .bak-ba kerül): --force", err, res.JSONL)
+		return fmt.Errorf("%w:\n  %s\n  You probably continued it on this machine too. To overwrite (the local version goes to a .bak): --force", err, res.JSONL)
 	}
 	if err != nil {
 		return err
 	}
 	switch {
 	case res.Unchanged:
-		ui.Printf("%s A session már naprakész volt ezen a gépen.\n", ui.c(cGreen, "✓"))
+		ui.Printf("%s The session was already up to date on this machine.\n", ui.c(cGreen, "✓"))
 	default:
-		ui.Printf("%s Session elhelyezve: %s (%d sor útvonala átírva)\n", ui.c(cGreen, "✓"), res.JSONL, res.RewrittenLines)
+		ui.Printf("%s Session installed: %s (paths rewritten in %d lines)\n", ui.c(cGreen, "✓"), res.JSONL, res.RewrittenLines)
 	}
 	for _, b := range res.Backups {
-		ui.Printf("  mentés: %s\n", b)
+		ui.Printf("  backup: %s\n", b)
 	}
 	if res.HistoryFiles > 0 {
-		ui.Printf("  rewind-adatok: %d fájl\n", res.HistoryFiles)
+		ui.Printf("  rewind data: %d files\n", res.HistoryFiles)
 	}
 	if err := api.Pickup(ctx, h.ID, target); err != nil {
-		ui.Printf("%s az átvétel rögzítése a szerveren nem sikerült: %v\n", ui.c(cYellow, "!"), err)
+		ui.Printf("%s recording the pickup on the server failed: %v\n", ui.c(cYellow, "!"), err)
 	}
 
 	command := "claude --resume " + h.SessionID
 	if !o.resume {
-		ui.Printf("\nFolytatás: cd %s && %s\n", quotePath(target), ui.c(cCyan, command))
+		ui.Printf("\nContinue: cd %s && %s\n", quotePath(target), ui.c(cCyan, command))
 		return nil
 	}
 	claudeBin, err := exec.LookPath("claude")
 	if err != nil {
-		ui.Printf("\nA claude nincs a PATH-on. Indítsd kézzel:\n  cd %s && %s\n", quotePath(target), command)
+		ui.Printf("\nclaude is not on the PATH. Start it manually:\n  cd %s && %s\n", quotePath(target), command)
 		return nil
 	}
-	ui.Printf("\n%s %s\n\n", ui.c(cBold, "Indítás:"), command)
+	ui.Printf("\n%s %s\n\n", ui.c(cBold, "Starting:"), command)
 	cmd := exec.CommandContext(ctx, claudeBin, "--resume", h.SessionID)
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = target, os.Stdin, os.Stdout, os.Stderr
 	return cmd.Run()
@@ -239,7 +239,7 @@ func selectHandoff(ctx context.Context, ui *UI, api *client.API, o pullOpts) (pr
 	}
 	if o.id != "" {
 		if len(o.id) < 4 {
-			return protocol.Handoff{}, fmt.Errorf("a handoff id előtag legalább 4 karakter legyen")
+			return protocol.Handoff{}, fmt.Errorf("a handoff id prefix must be at least 4 characters")
 		}
 		var hits []protocol.Handoff
 		for _, h := range l.Handoffs {
@@ -249,11 +249,11 @@ func selectHandoff(ctx context.Context, ui *UI, api *client.API, o pullOpts) (pr
 		}
 		switch len(hits) {
 		case 0:
-			return protocol.Handoff{}, fmt.Errorf("nincs %q kezdetű handoff", o.id)
+			return protocol.Handoff{}, fmt.Errorf("no handoff starts with %q", o.id)
 		case 1:
 			return api.Get(ctx, hits[0].ID)
 		}
-		return protocol.Handoff{}, fmt.Errorf("a(z) %q előtag több handoffra is illik; adj meg hosszabbat", o.id)
+		return protocol.Handoff{}, fmt.Errorf("the prefix %q matches more than one handoff; give a longer one", o.id)
 	}
 	var live []protocol.Handoff
 	for _, h := range l.Handoffs {
@@ -263,25 +263,25 @@ func selectHandoff(ctx context.Context, ui *UI, api *client.API, o pullOpts) (pr
 	}
 	if len(live) == 0 {
 		if o.project != "" {
-			return protocol.Handoff{}, fmt.Errorf("nincs átvehető handoff ehhez a projekthez (%s)", o.project)
+			return protocol.Handoff{}, fmt.Errorf("no handoff to pick up for this project (%s)", o.project)
 		}
-		return protocol.Handoff{}, fmt.Errorf("nincs átvehető handoff")
+		return protocol.Handoff{}, fmt.Errorf("no handoff to pick up")
 	}
 	if o.latest || len(live) == 1 {
 		return api.Get(ctx, live[0].ID)
 	}
 	if !ui.Interactive {
-		return protocol.Handoff{}, fmt.Errorf("több handoff is van: add meg az id-t, vagy használd a --latest kapcsolót")
+		return protocol.Handoff{}, fmt.Errorf("there are several handoffs: give the id, or use --latest")
 	}
 	now := time.Now()
-	ui.Printf("Átvehető handoffok:\n")
+	ui.Printf("Handoffs you can pick up:\n")
 	for i, h := range live {
 		if i == 9 {
 			break
 		}
 		ui.Printf("  %d) %s  %-14s %-10s %s\n", i+1, short(h.ID), clipRunes(h.Project.DisplayName, 14), h.Device+",", clipRunes(orDash(h.Title), 50)+" "+ui.c(cDim, ago(h.CreatedAt, now)))
 	}
-	ui.Printf("Melyiket veszed át? [1] ")
+	ui.Printf("Which one do you want to take over? [1] ")
 	line, _ := ui.line()
 	line = strings.TrimSpace(line)
 	n := 1
@@ -302,7 +302,7 @@ func resolveTarget(ctx context.Context, ui *UI, cfg client.Config, h protocol.Ha
 			return "", err
 		}
 		if !isDir(abs) {
-			return "", fmt.Errorf("a célmappa nem létezik: %s (előbb klónozd: git clone …)", abs)
+			return "", fmt.Errorf("the target directory does not exist: %s (clone it first: git clone …)", abs)
 		}
 		if real, err := filepath.EvalSymlinks(abs); err == nil {
 			abs = real
@@ -324,17 +324,17 @@ func resolveTarget(ctx context.Context, ui *UI, cfg client.Config, h protocol.Ha
 		}
 	}
 	if !ui.Interactive || o.yes {
-		return "", fmt.Errorf("nem tudom, hol van itt a(z) %s projekt. Add meg: --into <mappa>, vagy egyszer: claudeoff map %s <mappa>", h.Project.Key, h.Project.Key)
+		return "", fmt.Errorf("cannot tell where project %s is on this machine. Give --into <dir>, or once: claudeoff map %s <dir>", h.Project.Key, h.Project.Key)
 	}
-	ui.Printf("Hol van ezen a gépen a(z) %s projekt? Mappa: ", ui.c(cBold, h.Project.DisplayName))
+	ui.Printf("Where is project %s on this machine? Directory: ", ui.c(cBold, h.Project.DisplayName))
 	line, _ := ui.line()
 	t, err := check(strings.TrimSpace(line))
 	if err != nil {
 		return "", err
 	}
-	if ui.Confirm("Megjegyezzem ezt a mappát a projekthez?") {
+	if ui.Confirm("Remember this directory for the project?") {
 		if err := saveMapping(h.Project.Key, t); err != nil {
-			ui.Printf("%s nem sikerült menteni: %v\n", ui.c(cYellow, "!"), err)
+			ui.Printf("%s could not save: %v\n", ui.c(cYellow, "!"), err)
 		}
 	}
 	return t, nil
@@ -344,29 +344,29 @@ func resolveTarget(ctx context.Context, ui *UI, cfg client.Config, h protocol.Ha
 func gitAdvice(ctx context.Context, ui *UI, h protocol.Handoff, target string) {
 	g, err := gitinfo.Collect(ctx, target)
 	if err != nil || !g.IsRepo {
-		ui.Printf("%s a célmappa nem git repó; a kódot neked kell átvinni.\n", ui.c(cYellow, "!"))
+		ui.Printf("%s the target directory is not a git repo; you have to bring the code over yourself.\n", ui.c(cYellow, "!"))
 		return
 	}
 	var tips []string
 	if h.Git.Branch != "" && g.Branch != h.Git.Branch {
-		tips = append(tips, fmt.Sprintf("A session a(z) %q ágon készült, itt %q van: git fetch && git switch %s && git pull", h.Git.Branch, orDash(g.Branch), h.Git.Branch))
+		tips = append(tips, fmt.Sprintf("The session was made on branch %q, this one is on %q: git fetch && git switch %s && git pull", h.Git.Branch, orDash(g.Branch), h.Git.Branch))
 	}
 	if c := h.Git.Commit; c != "" && c != g.Commit {
 		switch {
 		case !gitinfo.HasCommit(ctx, target, c):
-			tips = append(tips, fmt.Sprintf("A forrásgép commitja (%s) itt még nincs meg: git fetch && git pull", short(c)))
+			tips = append(tips, fmt.Sprintf("The source machine's commit (%s) is not here yet: git fetch && git pull", short(c)))
 		case g.Commit != "" && gitinfo.IsAncestor(ctx, target, g.Commit, c):
-			tips = append(tips, fmt.Sprintf("Ez a mappa a forrásgép állapota (%s) mögött van: git pull", short(c)))
+			tips = append(tips, fmt.Sprintf("This directory is behind the source machine (%s): git pull", short(c)))
 		}
 	}
 	if g.Dirty() {
-		tips = append(tips, fmt.Sprintf("Itt is van %d commitolatlan változás; ütközhet a forrásgép munkájával.", g.DirtyCount))
+		tips = append(tips, fmt.Sprintf("There are %d uncommitted changes here too; they may conflict with the source machine's work.", g.DirtyCount))
 	}
 	if len(tips) == 0 {
-		ui.Printf("%s a célmappa kódja egyezik a forrásgép állapotával (%s @ %s)\n", ui.c(cGreen, "✓"), g.Branch, short(g.Commit))
+		ui.Printf("%s the target directory matches the source machine's code (%s @ %s)\n", ui.c(cGreen, "✓"), g.Branch, short(g.Commit))
 		return
 	}
-	ui.Printf("%s\n", ui.c(cBold+cYellow, "Git a célmappában:"))
+	ui.Printf("%s\n", ui.c(cBold+cYellow, "Git in the target directory:"))
 	for _, t := range tips {
 		ui.Printf("  %s %s\n", ui.c(cYellow, "→"), t)
 	}
@@ -374,14 +374,14 @@ func gitAdvice(ctx context.Context, ui *UI, h protocol.Handoff, target string) {
 
 func cmdMap(ui *UI, args []string) error {
 	if len(args) != 2 {
-		return errors.New("használat: claudeoff map <projekt-kulcs> <helyi-mappa>   (a kulcs: claudeoff list)")
+		return errors.New("usage: claudeoff map <project-key> <local-dir>   (the key: claudeoff list)")
 	}
 	abs, err := filepath.Abs(expandHome(args[1]))
 	if err != nil {
 		return err
 	}
 	if !isDir(abs) {
-		return fmt.Errorf("a mappa nem létezik: %s", abs)
+		return fmt.Errorf("the directory does not exist: %s", abs)
 	}
 	if err := saveMapping(args[0], abs); err != nil {
 		return err

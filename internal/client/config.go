@@ -43,7 +43,7 @@ func ConfigPath() (string, error) {
 }
 
 // ErrNoConfig: there has been no login yet.
-var ErrNoConfig = errors.New("nincs beállítva szerver: futtasd előbb a `claudeoff login <url> <token>` parancsot")
+var ErrNoConfig = errors.New("no server configured: run `claudeoff login <url> <token>` first")
 
 // LoadConfig loads the config.
 func LoadConfig(path string) (Config, error) {
@@ -53,7 +53,7 @@ func LoadConfig(path string) (Config, error) {
 		return c, ErrNoConfig
 	}
 	if err != nil {
-		return c, fmt.Errorf("konfig (%s): %w", path, err)
+		return c, fmt.Errorf("config (%s): %w", path, err)
 	}
 	if c.Server == "" || c.Token == "" {
 		return c, ErrNoConfig
@@ -67,7 +67,7 @@ func (c Config) Save(path string) error {
 		return err
 	}
 	var buf bytes.Buffer
-	buf.WriteString("# claudeoff CLI konfiguráció — a token titok, ne oszd meg.\n")
+	buf.WriteString("# claudeoff CLI configuration — the token is a secret, do not share it.\n")
 	if err := toml.NewEncoder(&buf).Encode(c); err != nil {
 		return err
 	}

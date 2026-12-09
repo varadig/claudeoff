@@ -11,14 +11,14 @@ import (
 
 func cmdLogin(ctx context.Context, ui *UI, args []string) error {
 	if len(args) != 2 {
-		return errors.New("használat: claudeoff login <szerver-url> <token>   (pl. http://cod.lan)")
+		return errors.New("usage: claudeoff login <server-url> <token>   (e.g. http://cod.lan)")
 	}
 	server, token := strings.TrimRight(args[0], "/"), strings.TrimSpace(args[1])
 	if !strings.Contains(server, "://") {
 		server = "http://" + server
 	}
 	if u, err := url.Parse(server); err != nil || u.Host == "" {
-		return errors.New("érvénytelen szerver URL: " + args[0])
+		return errors.New("invalid server URL: " + args[0])
 	}
 	api := client.NewAPI(server, token)
 	h, err := api.Health(ctx)
@@ -38,7 +38,7 @@ func cmdLogin(ctx context.Context, ui *UI, args []string) error {
 	if err := c.Save(path); err != nil {
 		return err
 	}
-	ui.Printf("%s Kapcsolódva: %s (szerver %s), ez a gép: %s\n   Konfig: %s\n",
+	ui.Printf("%s Connected to %s (server %s), this machine: %s\n   Config: %s\n",
 		ui.c(cGreen, "✓"), server, h.Version, ui.c(cBold, dev.Name), path)
 	return nil
 }

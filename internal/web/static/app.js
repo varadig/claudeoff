@@ -21,7 +21,7 @@
     btn.addEventListener("click", function () {
       var input = document.getElementById(btn.getAttribute("data-copy"));
       input.select();
-      var done = function () { btn.textContent = "Másolva ✓"; setTimeout(function () { btn.textContent = "Másolás"; }, 1500); };
+      var done = function () { btn.textContent = "Copied ✓"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(input.value).then(done); }
       else if (document.execCommand("copy")) { done(); }
     });

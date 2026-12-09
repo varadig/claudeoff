@@ -1,20 +1,20 @@
 {{define "content"}}
-<h1>Projektek</h1>
-{{if not .Projects}}<p class="empty">Még nincs projekt.</p>{{end}}
+<h1>Projects</h1>
+{{if not .Projects}}<p class="empty">No projects yet.</p>{{end}}
 <ul class="cards">
 {{range .Projects}}
   <li class="card">
     <a class="card-link" href="/?project={{.Key}}">
       <div class="card-head">
         <span class="title">{{.DisplayName}}</span>
-        {{if .IsGitHub}}<span class="badge ok">GitHub</span>{{else}}<span class="badge bad">Nincs GitHub repó</span>{{end}}
+        {{if .IsGitHub}}<span class="badge ok">GitHub</span>{{else}}<span class="badge bad">No GitHub repo</span>{{end}}
       </div>
       <div class="meta"><span class="mono muted">{{.Key}}</span></div>
       <div class="times">
-        <span title="{{exact .LastAt}}">legutóbb: <b>{{ago .LastAt}}</b> · {{.LastDevice}}</span>
-        <span>{{.HandoffCount}} handoff</span>
+        <span title="{{exact .LastAt}}">latest: <b>{{ago .LastAt}}</b> · {{.LastDevice}}</span>
+        <span>{{.HandoffCount}} handoffs</span>
       </div>
-      <div class="meta"><span>{{if .LastTitle}}{{.LastTitle}}{{else}}(cím nélkül){{end}}</span></div>
+      <div class="meta"><span>{{if .LastTitle}}{{.LastTitle}}{{else}}(untitled){{end}}</span></div>
       {{if .LastWarnings}}<div class="warns">{{range .LastWarnings}}<span class="badge {{warnClass .}}">{{warnLabel .}}</span>{{end}}</div>{{end}}
     </a>
   </li>

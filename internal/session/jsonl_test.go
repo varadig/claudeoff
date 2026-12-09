@@ -12,13 +12,13 @@ import (
 func TestForEachLineRoundTrip(t *testing.T) {
 	huge := strings.Repeat("x", 300*1024) // larger than the 64 KiB buffer
 	inputs := map[string][]byte{
-		"üres":          nil,
+		"empty":         nil,
 		"egy sor":       []byte("{}\n"),
-		"vég nélkül":    []byte("{}\n{\"a\":1}"),
+		"no terminator": []byte("{}\n{\"a\":1}"),
 		"crlf":          []byte("{}\r\n{}\r\n"),
-		"üres sorok":    []byte("\n\n{}\n\n"),
-		"hosszú sor":    []byte(`{"t":"` + huge + "\"}\n{}\n"),
-		"hosszú utolsó": []byte(`{"t":"` + huge + `"}`),
+		"empty lines":   []byte("\n\n{}\n\n"),
+		"long line":     []byte(`{"t":"` + huge + "\"}\n{}\n"),
+		"long last":     []byte(`{"t":"` + huge + `"}`),
 	}
 	if b, err := os.ReadFile("testdata/basic.jsonl"); err == nil {
 		inputs["fixture"] = b
@@ -38,10 +38,10 @@ func TestForEachLineRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(out.Bytes(), in) {
-				t.Fatalf("eltér: %d bájt helyett %d", len(in), out.Len())
+				t.Fatalf("differs: %d bytes instead of %d", len(in), out.Len())
 			}
 			if want := bytes.Count(in, []byte("\n")) + boolInt(len(in) > 0 && in[len(in)-1] != '\n'); n != want {
-				t.Errorf("sorok száma %d, want %d", n, want)
+				t.Errorf("number of lines %d, want %d", n, want)
 			}
 		})
 	}

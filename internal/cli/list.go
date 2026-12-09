@@ -14,21 +14,21 @@ import (
 )
 
 var statusHU = map[string]string{
-	protocol.StatusWaiting:    "várakozik",
-	protocol.StatusPicked:     "átvéve",
-	protocol.StatusSuperseded: "felülírva",
-	protocol.StatusArchived:   "archivált",
+	protocol.StatusWaiting:    "waiting",
+	protocol.StatusPicked:     "picked up",
+	protocol.StatusSuperseded: "superseded",
+	protocol.StatusArchived:   "archived",
 }
 
 func cmdList(ctx context.Context, ui *UI, args []string) error {
 	fs := newFlags("list", ui)
-	project := fs.String("project", "", "projekt kulcs, vagy . = az aktuális mappa projektje")
-	device := fs.String("device", "", "gépnév")
+	project := fs.String("project", "", "project key, or . = the project of the current directory")
+	device := fs.String("device", "", "machine name")
 	status := fs.String("status", "", "waiting | picked | superseded | archived")
-	warn := fs.String("warning", "", "figyelmeztetés kód, vagy any")
-	q := fs.String("q", "", "keresés (cím, promptok, projekt, branch, gép)")
-	limit := fs.Int("limit", 30, "legfeljebb ennyi sor")
-	asJSON := fs.Bool("json", false, "JSON kimenet")
+	warn := fs.String("warning", "", "warning code, or any")
+	q := fs.String("q", "", "search (title, prompts, project, branch, machine)")
+	limit := fs.Int("limit", 30, "maximum number of rows")
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -55,12 +55,12 @@ func cmdList(ctx context.Context, ui *UI, args []string) error {
 		return enc.Encode(l)
 	}
 	if len(l.Handoffs) == 0 {
-		ui.Printf("Nincs találat.\n")
+		ui.Printf("No results.\n")
 		return nil
 	}
 	now := time.Now()
 	tw := tabwriter.NewWriter(ui.Out, 0, 4, 2, ' ', 0)
-	tw.Write([]byte("ID\tÉRKEZETT\tÁLLAPOT IDEJE\tGÉP\tPROJEKT\tSTÁTUSZ\tCÍM\tFIGYELMEZTETÉS\n"))
+	tw.Write([]byte("ID\tARRIVED\tSTATE AS OF\tMACHINE\tPROJECT\tSTATUS\tTITLE\tWARNINGS\n"))
 	for _, h := range l.Handoffs {
 		var codes []string
 		for _, w := range h.Warnings {

@@ -35,11 +35,11 @@ const (
 func classify(name, sessionID string) (Kind, string, error) {
 	n := strings.TrimSuffix(name, "/")
 	if n == "" || strings.ContainsAny(n, "\\\x00:") || strings.HasPrefix(n, "/") || path.Clean(n) != n {
-		return 0, "", fmt.Errorf("érvénytelen útvonal a csomagban: %q", name)
+		return 0, "", fmt.Errorf("invalid path in the bundle: %q", name)
 	}
 	for _, seg := range strings.Split(n, "/") {
 		if seg == ".." || seg == "." {
-			return 0, "", fmt.Errorf("érvénytelen útvonal a csomagban: %q", name)
+			return 0, "", fmt.Errorf("invalid path in the bundle: %q", name)
 		}
 	}
 	switch {
@@ -62,5 +62,5 @@ func classify(name, sessionID string) (Kind, string, error) {
 	case strings.HasPrefix(n, patchPrefix):
 		return KindPatch, strings.TrimPrefix(n, patchPrefix), nil
 	}
-	return 0, "", fmt.Errorf("ismeretlen bejegyzés a csomagban: %q", name)
+	return 0, "", fmt.Errorf("unknown entry in the bundle: %q", name)
 }

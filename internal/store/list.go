@@ -13,7 +13,7 @@ import (
 )
 
 // ErrBadCursor: the paging cursor is invalid.
-var ErrBadCursor = errors.New("érvénytelen cursor")
+var ErrBadCursor = errors.New("invalid cursor")
 
 // Filter holds the list filters; an empty field does not filter.
 type Filter struct {

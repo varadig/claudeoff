@@ -51,7 +51,7 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("GET /devices", d.devices)
 	mux.HandleFunc("GET /download/{name}", d.download)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen oldal.")
+		d.fail(w, r, http.StatusNotFound, "No such page.")
 	})
 	return securityHeaders(mux)
 }
@@ -100,14 +100,14 @@ func (d *Dashboard) render(w http.ResponseWriter, page string, status int, data 
 }
 
 func (d *Dashboard) fail(w http.ResponseWriter, r *http.Request, status int, msg string) {
-	d.render(w, "error", status, map[string]any{"Title": "Hiba", "Message": msg, "Nav": ""})
+	d.render(w, "error", status, map[string]any{"Title": "Error", "Message": msg, "Nav": ""})
 }
 
 func (d *Dashboard) internal(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, store.ErrNotFound) {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen handoff.")
+		d.fail(w, r, http.StatusNotFound, "No such handoff.")
 		return
 	}
-	d.log.Error("dashboard hiba", "path", r.URL.Path, "err", err)
-	d.fail(w, r, http.StatusInternalServerError, "Belső hiba történt.")
+	d.log.Error("dashboard error", "path", r.URL.Path, "err", err)
+	d.fail(w, r, http.StatusInternalServerError, "Internal error.")
 }

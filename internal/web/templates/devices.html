@@ -1,20 +1,20 @@
 {{define "content"}}
-<h1>Gépek</h1>
+<h1>Machines</h1>
 <section class="panel">
-  <h2>Windows gép beállítása egy lépésben</h2>
-  <p>PowerShellben (nem rendszergazdaként), a géphez kapott tokennel:</p>
-  <div class="cmd"><input type="text" readonly id="wincmd" aria-label="Parancs"
-    value="&amp; ([scriptblock]::Create((irm http://{{.Host}}/download/setup-windows.ps1))) -Token &lt;token&gt;"><button type="button" data-copy="wincmd">Másolás</button></div>
-  <p class="muted">Letölti és a PATH-ra teszi a claudeoff.exe-t, szükség esetén felveszi a hosts-bejegyzést, belép, és kilistázza az átvehető munkákat.</p>
+  <h2>Set up a Windows machine in one step</h2>
+  <p>In PowerShell (not as administrator), with the token issued for the machine:</p>
+  <div class="cmd"><input type="text" readonly id="wincmd" aria-label="Command"
+    value="&amp; ([scriptblock]::Create((irm http://{{.Host}}/download/setup-windows.ps1))) -Token &lt;token&gt;"><button type="button" data-copy="wincmd">Copy</button></div>
+  <p class="muted">Installs claudeoff.exe and adds it to the PATH, offers a hosts entry if the name does not resolve, logs in and lists the handoffs you can pick up.</p>
 </section>
 <section class="panel">
-  <h2>Új gép hozzáadása kézzel</h2>
+  <h2>Add a machine manually</h2>
   <ol class="steps">
-    <li>A Pi-n: <code>sudo -u claudeoff claudeoffd device add &lt;név&gt; --config /etc/claudeoff/server.toml</code> — kiírja a tokent.</li>
-    <li>Töltsd le a CLI-t a géphez{{if not .Downloads}} (a letöltések a következő deploy után jelennek meg){{end}}:
+    <li>On the server: <code>sudo -u claudeoff claudeoffd device add &lt;name&gt; --config /etc/claudeoff/server.toml</code> — it prints the token.</li>
+    <li>Download the CLI for the machine{{if not .Downloads}} (downloads appear after the next deploy){{end}}:
       {{if .Downloads}}<ul class="plain downloads">{{range .Downloads}}<li><a href="/download/{{.Name}}">{{.Name}}</a> <span class="muted">{{osLabel .OS}} · {{.Arch}} · {{bytes .Size}}</span></li>{{end}}</ul>{{end}}
     </li>
-    <li>A gépen: <code>claudeoff login http://{{.Host}} &lt;token&gt;</code></li>
+    <li>On the machine: <code>claudeoff login http://{{.Host}} &lt;token&gt;</code></li>
   </ol>
 </section>
 <ul class="cards">
@@ -23,12 +23,12 @@
     <div class="card-body">
       <div class="card-head">
         <span class="title">{{.Name}}</span>
-        {{if .RevokedAt}}<span class="badge bad">visszavonva</span>{{else}}<span class="badge ok">aktív</span>{{end}}
+        {{if .RevokedAt}}<span class="badge bad">revoked</span>{{else}}<span class="badge ok">active</span>{{end}}
       </div>
-      <div class="meta"><span>{{if .OS}}{{osLabel .OS}} · {{.Arch}}{{else}}még nem kapcsolódott{{end}}</span></div>
+      <div class="meta"><span>{{if .OS}}{{osLabel .OS}} · {{.Arch}}{{else}}has not connected yet{{end}}</span></div>
       <div class="times">
-        <span title="{{exactPtr .LastSeenAt}}">utoljára: <b>{{agoPtr .LastSeenAt}}</b></span>
-        <span title="{{exact .CreatedAt}}">felvéve: {{ago .CreatedAt}}</span>
+        <span title="{{exactPtr .LastSeenAt}}">last seen: <b>{{agoPtr .LastSeenAt}}</b></span>
+        <span title="{{exact .CreatedAt}}">added: {{ago .CreatedAt}}</span>
       </div>
     </div>
   </li>

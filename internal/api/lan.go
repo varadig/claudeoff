@@ -30,8 +30,8 @@ func LANOnly(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a, ok := remoteAddr(r)
 		if !ok || !AllowedSource(a) {
-			log.Warn("nem helyi forrás elutasítva", "remote", r.RemoteAddr, "path", r.URL.Path)
-			writeError(w, http.StatusForbidden, "csak a helyi hálózatról érhető el")
+			log.Warn("non-local source rejected", "remote", r.RemoteAddr, "path", r.URL.Path)
+			writeError(w, http.StatusForbidden, "reachable from the local network only")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -43,7 +43,7 @@ func LANOnly(log *slog.Logger, next http.Handler) http.Handler {
 func CheckListen(addr string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return fmt.Errorf("érvénytelen listen cím %q: %w", addr, err)
+		return fmt.Errorf("invalid listen address %q: %w", addr, err)
 	}
 	if host == "" {
 		return nil
@@ -53,10 +53,10 @@ func CheckListen(addr string) error {
 	}
 	a, err := netip.ParseAddr(host)
 	if err != nil {
-		return fmt.Errorf("a listen címben IP kell, nem hostnév: %q", host)
+		return fmt.Errorf("the listen address needs an IP, not a hostname: %q", host)
 	}
 	if a.IsUnspecified() || AllowedSource(a) {
 		return nil
 	}
-	return fmt.Errorf("a %s publikus cím: a szerver csak helyi hálózati címre bindelhet", a)
+	return fmt.Errorf("%s is a public address: the server may only bind to a local-network address", a)
 }

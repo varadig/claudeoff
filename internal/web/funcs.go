@@ -8,21 +8,38 @@ import (
 	"github.com/varadig/claudeoff/internal/protocol"
 )
 
-// Short Hungarian labels of the warning codes and their severity (badge color).
+// Short labels of the warning codes and their severity (badge color).
 var warnLabels = map[string]string{
-	"NO_GIT":           "Nincs git repó",
-	"NO_GITHUB_REMOTE": "Nincs GitHub repó",
-	"DIRTY_TREE":       "Commitolatlan változás",
-	"UNPUSHED":         "Pusholatlan munka",
-	"SESSION_ACTIVE":   "Futás közben feltöltve",
-	"VERSION_MISMATCH": "Eltérő Claude verzió",
+	"NO_GIT":           "No git repo",
+	"NO_GITHUB_REMOTE": "No GitHub repo",
+	"DIRTY_TREE":       "Uncommitted changes",
+	"UNPUSHED":         "Unpushed work",
+	"SESSION_ACTIVE":   "Pushed while running",
+	"VERSION_MISMATCH": "Claude version mismatch",
+}
+
+// warnText is the English explanation shown on the dashboard. The CLI stores its own
+// message with each warning; the dashboard deliberately ignores it and explains by code instead.
+var warnText = map[string]struct{ message, hint string }{
+	"NO_GIT": {"The project is not a git repository, so its code will not reach another machine.",
+		"Create a repository (git init) and push it to GitHub, or copy the code over by hand."},
+	"NO_GITHUB_REMOTE": {"There is no GitHub remote (origin), so the code cannot be fetched from GitHub on another machine.",
+		"Create a GitHub repository and push: git remote add origin <url> && git push -u origin <branch>."},
+	"DIRTY_TREE": {"There were uncommitted changes when the session was pushed; they do not reach another machine.",
+		"Commit and push them (git commit, git push) before continuing elsewhere."},
+	"UNPUSHED": {"There are commits that were not pushed (or the branch has no upstream, or HEAD is detached).",
+		"Push the work: git push -u origin <branch>."},
+	"SESSION_ACTIVE": {"The session was still running when it was pushed, so the uploaded state may be incomplete.",
+		"Exit Claude Code (/exit) and push again."},
+	"VERSION_MISMATCH": {"The Claude Code versions of the source and the target machine differ.",
+		"It usually works; if resume fails, update both machines (claude update)."},
 }
 
 var statusLabels = map[string]string{
-	"waiting":    "várakozik",
-	"picked":     "átvéve",
-	"superseded": "felülírva",
-	"archived":   "archivált",
+	"waiting":    "waiting",
+	"picked":     "picked up",
+	"superseded": "superseded",
+	"archived":   "archived",
 }
 
 var osLabels = map[string]string{"darwin": "macOS", "windows": "Windows", "linux": "Linux"}
@@ -33,6 +50,8 @@ var funcs = template.FuncMap{
 	"exact":       func(t time.Time) string { return exact(t) },
 	"exactPtr":    func(t *time.Time) string { return exactPtr(t) },
 	"warnLabel":   func(c string) string { return labelOr(warnLabels, c) },
+	"warnMessage": func(c string) string { return warnText[c].message },
+	"warnHint":    func(c string) string { return warnText[c].hint },
 	"warnClass":   warnClass,
 	"statusLabel": func(s string) string { return labelOr(statusLabels, s) },
 	"osLabel":     func(s string) string { return labelOr(osLabels, s) },
@@ -74,13 +93,13 @@ func ago(t, now time.Time) string {
 	d := now.Sub(t)
 	switch {
 	case d < time.Minute:
-		return "épp most"
+		return "just now"
 	case d < time.Hour:
-		return fmt.Sprintf("%d perce", int(d.Minutes()))
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d órája", int(d.Hours()))
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
 	case d < 60*24*time.Hour:
-		return fmt.Sprintf("%d napja", int(d.Hours()/24))
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
 	}
 	return t.Local().Format("2006-01-02")
 }

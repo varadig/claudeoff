@@ -48,7 +48,7 @@ func TestInstall(t *testing.T) {
 		t.Fatalf("elhelyezett jsonl: %q (%d sor)", b, res.RewrittenLines)
 	}
 	if b, _ := os.ReadFile(filepath.Join(pdir, sid, "subagents", "agent-1.jsonl")); !strings.Contains(string(b), `C:\\Users\\varad\\proj\\sub`) {
-		t.Errorf("subagent jsonl nincs átírva: %q", b)
+		t.Errorf("subagent jsonl was not rewritten: %q", b)
 	}
 	if b, _ := os.ReadFile(filepath.Join(home, "file-history", sid, "h@v1")); string(b) != "rewind" || res.HistoryFiles != 1 {
 		t.Errorf("rewind: %q", b)
@@ -64,10 +64,10 @@ func TestInstall(t *testing.T) {
 	local := want + `{"type":"user","cwd":"C:\\Users\\varad\\proj","helyi":true}` + "\n"
 	os.WriteFile(res.JSONL, []byte(local), 0o600)
 	if _, err := Install(makeExtracted(t, content), opt); !errors.Is(err, ErrConflict) {
-		t.Fatalf("ütközés: %v", err)
+		t.Fatalf("conflict: %v", err)
 	}
 	if b, _ := os.ReadFile(res.JSONL); string(b) != local {
-		t.Fatal("ütközéskor a helyi session megváltozott")
+		t.Fatal("the local session changed on conflict")
 	}
 
 	// --force: overwrites after a .bak backup; the backup holds the local version.
@@ -77,15 +77,15 @@ func TestInstall(t *testing.T) {
 		t.Fatalf("force: %+v %v", res, err)
 	}
 	if b, _ := os.ReadFile(res.Backups[0]); string(b) != local {
-		t.Errorf("a .bak nem a helyi változat: %q", b)
+		t.Errorf("the .bak is not the local version: %q", b)
 	}
 	if b, _ := os.ReadFile(res.JSONL); string(b) != want {
-		t.Errorf("force után: %q", b)
+		t.Errorf("after force: %q", b)
 	}
 	// Rewind data is never overwritten.
 	os.WriteFile(filepath.Join(home, "file-history", sid, "h@v1"), []byte("helyi"), 0o600)
 	Install(makeExtracted(t, content), opt)
 	if b, _ := os.ReadFile(filepath.Join(home, "file-history", sid, "h@v1")); string(b) != "helyi" {
-		t.Error("a meglévő rewind-fájl felülíródott")
+		t.Error("the existing rewind file was overwritten")
 	}
 }

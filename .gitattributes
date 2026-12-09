@@ -1,2 +1,4 @@
-# A teszt fixture-ök bájtra pontosak maradjanak (CRLF-teszt, golden tesztek).
+# Test fixtures must stay byte-exact (CRLF tests, golden tests).
 **/testdata/** -text
+*.go text eol=lf
+*.sh text eol=lf

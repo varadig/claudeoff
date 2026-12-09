@@ -58,7 +58,7 @@ func (d *Dashboard) list(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
-	p := listPage{Title: "Handoffok", Nav: "list", F: f, Handoffs: l.Handoffs, Devices: devs, Projects: projs,
+	p := listPage{Title: "Handoffs", Nav: "list", F: f, Handoffs: l.Handoffs, Devices: devs, Projects: projs,
 		Warnings: []string{"NO_GIT", "NO_GITHUB_REMOTE", "DIRTY_TREE", "UNPUSHED", "SESSION_ACTIVE", "VERSION_MISMATCH"},
 		Statuses: []string{"waiting", "picked", "superseded", "archived"}}
 	for _, v := range f {
@@ -89,7 +89,7 @@ type detailPage struct {
 func (d *Dashboard) detail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !session.ValidID(id) {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen handoff.")
+		d.fail(w, r, http.StatusNotFound, "No such handoff.")
 		return
 	}
 	h, err := d.store.Handoff(r.Context(), id)
@@ -102,11 +102,11 @@ func (d *Dashboard) detail(w http.ResponseWriter, r *http.Request) {
 	if h.BundleAvailable {
 		p.Messages, err = d.store.Preview(r.Context(), h.ID)
 		if err != nil {
-			d.log.Warn("előnézet", "id", h.ID, "err", err)
-			p.PreviewErr = "Az előnézet nem olvasható a csomagból."
+			d.log.Warn("preview", "id", h.ID, "err", err)
+			p.PreviewErr = "The preview could not be read from the bundle."
 		}
 	} else {
-		p.PreviewErr = "A csomag a megőrzési idő lejárta miatt törölve; csak a metaadat maradt meg."
+		p.PreviewErr = "The bundle was deleted after the retention period; only the metadata remains."
 	}
 	d.render(w, "detail", http.StatusOK, p)
 }
@@ -114,11 +114,11 @@ func (d *Dashboard) detail(w http.ResponseWriter, r *http.Request) {
 func (d *Dashboard) archive(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !session.ValidID(id) {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen handoff.")
+		d.fail(w, r, http.StatusNotFound, "No such handoff.")
 		return
 	}
 	if !checkCSRF(r) {
-		d.fail(w, r, http.StatusForbidden, "Érvénytelen űrlap (CSRF). Töltsd újra az oldalt.")
+		d.fail(w, r, http.StatusForbidden, "Invalid form (CSRF). Reload the page and try again.")
 		return
 	}
 	if err := d.store.Archive(r.Context(), id); err != nil {
@@ -134,7 +134,7 @@ func (d *Dashboard) projects(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
-	d.render(w, "projects", http.StatusOK, map[string]any{"Title": "Projektek", "Nav": "projects", "Projects": ps})
+	d.render(w, "projects", http.StatusOK, map[string]any{"Title": "Projects", "Nav": "projects", "Projects": ps})
 }
 
 func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +143,6 @@ func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
-	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Gépek", "Nav": "devices", "Devices": ds,
+	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Machines", "Nav": "devices", "Devices": ds,
 		"Downloads": d.listDownloads(), "Host": r.Host})
 }

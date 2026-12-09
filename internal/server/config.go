@@ -47,14 +47,14 @@ func LoadConfig(path string, explicit bool) (Config, error) {
 		return c, nil
 	}
 	if err != nil {
-		return c, fmt.Errorf("konfig (%s): %w", path, err)
+		return c, fmt.Errorf("config (%s): %w", path, err)
 	}
 	if und := md.Undecoded(); len(und) > 0 {
 		keys := make([]string, len(und))
 		for i, k := range und {
 			keys[i] = k.String()
 		}
-		return c, fmt.Errorf("konfig (%s): ismeretlen kulcs: %s", path, strings.Join(keys, ", "))
+		return c, fmt.Errorf("config (%s): unknown key: %s", path, strings.Join(keys, ", "))
 	}
 	return c, c.validate()
 }
@@ -62,13 +62,13 @@ func LoadConfig(path string, explicit bool) (Config, error) {
 func (c Config) validate() error {
 	switch {
 	case c.DataDir == "":
-		return errors.New("konfig: a data_dir nem lehet üres")
+		return errors.New("config: data_dir must not be empty")
 	case c.MaxUploadMB < 1:
-		return errors.New("konfig: a max_upload_mb legalább 1")
+		return errors.New("config: max_upload_mb must be at least 1")
 	case c.MaxUnpackedMB < c.MaxUploadMB:
-		return errors.New("konfig: a max_unpacked_mb nem lehet kisebb a max_upload_mb-nél")
+		return errors.New("config: max_unpacked_mb must not be smaller than max_upload_mb")
 	case c.RetentionDays < 1:
-		return errors.New("konfig: a retention_days legalább 1")
+		return errors.New("config: retention_days must be at least 1")
 	}
 	return nil
 }

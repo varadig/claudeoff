@@ -92,17 +92,17 @@ func List(projectDir string) ([]File, error) {
 // Find looks up the session with the given id across all project directories.
 func Find(claudeHome, id string) (File, error) {
 	if !ValidID(id) {
-		return File{}, fmt.Errorf("érvénytelen session id: %q", id)
+		return File{}, fmt.Errorf("invalid session id: %q", id)
 	}
 	matches, err := filepath.Glob(filepath.Join(ProjectsDir(claudeHome), "*", id+".jsonl"))
 	if err != nil {
 		return File{}, err
 	}
 	if len(matches) == 0 {
-		return File{}, fmt.Errorf("a(z) %s session nem található", id)
+		return File{}, fmt.Errorf("session %s not found", id)
 	}
 	if len(matches) > 1 {
-		return File{}, fmt.Errorf("a(z) %s session több projektmappában is szerepel: %v", id, matches)
+		return File{}, fmt.Errorf("session %s appears in more than one project directory: %v", id, matches)
 	}
 	return stat(filepath.Dir(matches[0]), id)
 }

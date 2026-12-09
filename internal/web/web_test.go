@@ -58,7 +58,7 @@ func setup(t *testing.T) (http.Handler, *store.Store, string) {
 	id, _, err := st.CreateHandoff(ctx, dev, protocol.HandoffMeta{
 		SessionID: sid, Cwd: "/Users/demo/Develop/Wanderer", OS: "darwin", Title: "Cím " + xss,
 		FirstPrompt: xss, Git: gitinfo.Info{IsRepo: true, ProjectKey: "wanderer", Branch: "main"},
-		Warnings:     []warning.Warning{{Code: warning.NoGitHubRemote, Message: "nincs GitHub " + xss, Hint: "teendő"}},
+		Warnings:     []warning.Warning{{Code: warning.NoGitHubRemote, Message: "no GitHub " + xss, Hint: "to do"}},
 		BundleSHA256: sha, BundleSize: int64(buf.Len()),
 	})
 	if err != nil {
@@ -94,23 +94,23 @@ func TestPagesRenderAndEscape(t *testing.T) {
 			t.Errorf("%s: escape-eletlen <script> a kimenetben", path)
 		}
 		if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'self'") || w.Header().Get("X-Frame-Options") != "DENY" {
-			t.Errorf("%s: hiányzó biztonsági fejlécek", path)
+			t.Errorf("%s: missing security headers", path)
 		}
 	}
 	list := get(h, "/").Body.String()
-	for _, want := range []string{"Nincs GitHub repó", "mac-intel", "wanderer", "várakozik"} {
+	for _, want := range []string{"No GitHub repo", "mac-intel", "wanderer", "waiting"} {
 		if !strings.Contains(list, want) {
-			t.Errorf("a listából hiányzik: %q", want)
+			t.Errorf("missing from the list: %q", want)
 		}
 	}
 	det := get(h, "/h/"+id).Body.String()
-	for _, want := range []string{"claudeoff pull " + id + " --resume", "válasz", "1 eszközhívás", "Bash", "teendő"} {
+	for _, want := range []string{"claudeoff pull " + id + " --resume", "válasz", "1 tool call(s)", "Bash", "What to do"} {
 		if !strings.Contains(det, want) {
-			t.Errorf("a részletekből hiányzik: %q", want)
+			t.Errorf("missing from the details: %q", want)
 		}
 	}
-	if !strings.Contains(get(h, "/?q=nincstalalat").Body.String(), "Nincs a szűrésnek megfelelő") {
-		t.Error("üres találat üzenet")
+	if !strings.Contains(get(h, "/?q=nincstalalat").Body.String(), "No handoffs match the filters.") {
+		t.Error("empty result message")
 	}
 }
 
@@ -120,22 +120,22 @@ func TestNotFoundAndTraversal(t *testing.T) {
 		if w := get(h, path); w.Code != 404 && (w.Code < 300 || w.Code > 399) {
 			t.Errorf("%s: %d", path, w.Code)
 		} else if strings.Contains(w.Body.String(), "package web") {
-			t.Errorf("%s: forrásfájl szivárgott", path)
+			t.Errorf("%s: a source file leaked", path)
 		}
 	}
 	if w := get(h, "/download/claudeoff-windows-amd64.exe"); w.Code != 200 || w.Body.String() != "MZ" {
-		t.Errorf("letöltés: %d", w.Code)
+		t.Errorf("download: %d", w.Code)
 	}
 	if w := get(h, "/download/setup-windows.ps1"); w.Code != 200 || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
 		t.Errorf("setup script: %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
 	for _, p := range []string{"/download/titok.txt", "/download/..%2Ftitok.txt", "/download/claudeoff-windows-amd64.exe%2F..%2F..%2Ftitok.txt"} {
 		if w := get(h, p); w.Code == 200 || strings.Contains(w.Body.String(), "titok") && !strings.Contains(w.Body.String(), "<html") {
-			t.Errorf("%s: nem szabad kiszolgálni (%d)", p, w.Code)
+			t.Errorf("%s: must not be served (%d)", p, w.Code)
 		}
 	}
 	if !strings.Contains(get(h, "/devices").Body.String(), "claudeoff-windows-amd64.exe") || strings.Contains(get(h, "/devices").Body.String(), "titok.txt") {
-		t.Error("a Gépek oldal letöltés-listája")
+		t.Error("the download list on the Machines page")
 	}
 	if w := get(h, "/static/style.css"); w.Code != 200 || !strings.Contains(w.Body.String(), "--bg") {
 		t.Errorf("static: %d", w.Code)
@@ -157,19 +157,19 @@ func TestArchiveCSRF(t *testing.T) {
 	}
 	tok := strings.Repeat("a", 43)
 	if c := post("", tok); c != 403 {
-		t.Errorf("cookie nélkül: %d", c)
+		t.Errorf("without a cookie: %d", c)
 	}
 	if c := post(tok, strings.Repeat("b", 43)); c != 403 {
-		t.Errorf("eltérő token: %d", c)
+		t.Errorf("different token: %d", c)
 	}
 	if hh, _ := st.Handoff(context.Background(), id); hh.Status != "waiting" {
-		t.Fatal("CSRF nélkül nem archiválhat")
+		t.Fatal("must not archive without CSRF")
 	}
 	if c := post(tok, tok); c != http.StatusSeeOther {
-		t.Errorf("érvényes token: %d", c)
+		t.Errorf("valid token: %d", c)
 	}
 	if hh, _ := st.Handoff(context.Background(), id); hh.Status != "archived" {
-		t.Errorf("státusz: %s", hh.Status)
+		t.Errorf("status: %s", hh.Status)
 	}
 	// The detail page sets an HttpOnly + SameSite=Strict CSRF cookie.
 	w := get(h, "/h/"+id)

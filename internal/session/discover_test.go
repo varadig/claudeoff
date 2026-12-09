@@ -32,7 +32,7 @@ func TestListAndFind(t *testing.T) {
 	}
 	// Missing directory: empty list, not an error.
 	if l, err := List(pdir); err != nil || len(l) != 0 {
-		t.Fatalf("List(üres) = %v, %v", l, err)
+		t.Fatalf("List(empty) = %v, %v", l, err)
 	}
 	must(t, os.MkdirAll(pdir, 0o700))
 	older := "22222222-2222-4333-8444-555555555555"
@@ -55,7 +55,7 @@ func TestListAndFind(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(l) != 2 || l[0].ID != newer || l[1].ID != older {
-		t.Fatalf("List sorrend/szűrés hibás: %+v", l)
+		t.Fatalf("List order/filtering wrong: %+v", l)
 	}
 	if l[0].AuxDir == "" || l[1].AuxDir != "" {
 		t.Errorf("AuxDir: %q, %q", l[0].AuxDir, l[1].AuxDir)
@@ -66,16 +66,16 @@ func TestListAndFind(t *testing.T) {
 		t.Errorf("Find = %+v, %v", f, err)
 	}
 	if _, err := Find(home, "33333333-2222-4333-8444-555555555555"); err == nil {
-		t.Error("nem létező sessionre hibát várunk")
+		t.Error("an error is expected for a nonexistent session")
 	}
 	if _, err := Find(home, "../../etc/passwd"); err == nil {
-		t.Error("érvénytelen id-re hibát várunk")
+		t.Error("an error is expected for an invalid id")
 	}
 }
 
 func TestProjectDirForSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("symlink jogosultság kellhet")
+		t.Skip("symlinks may need a privilege")
 	}
 	home := t.TempDir()
 	base := t.TempDir()

@@ -24,17 +24,17 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, s.opt.MaxUploadBytes+maxMetaBytes+64*1024)
 	mr, err := r.MultipartReader()
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "multipart/form-data kérés kell (meta + bundle)")
+		writeError(w, http.StatusBadRequest, "a multipart/form-data request (meta + bundle) is required")
 		return
 	}
 	part, err := mr.NextPart()
 	if err != nil || part.FormName() != "meta" {
-		writeError(w, http.StatusBadRequest, "az első résznek a `meta`-nak kell lennie")
+		writeError(w, http.StatusBadRequest, "the first part must be `meta`")
 		return
 	}
 	var m protocol.HandoffMeta
 	if err := json.NewDecoder(io.LimitReader(part, maxMetaBytes)).Decode(&m); err != nil {
-		writeError(w, http.StatusBadRequest, "hibás meta JSON: "+err.Error())
+		writeError(w, http.StatusBadRequest, "invalid meta JSON: "+err.Error())
 		return
 	}
 	if err := sanitizeMeta(&m); err != nil {
@@ -43,7 +43,7 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 	}
 	part, err = mr.NextPart()
 	if err != nil || part.FormName() != "bundle" {
-		writeError(w, http.StatusBadRequest, "a második résznek a `bundle`-nek kell lennie")
+		writeError(w, http.StatusBadRequest, "the second part must be `bundle`")
 		return
 	}
 	pending, err := s.store.Blobs.Receive(part, s.opt.MaxUploadBytes, m.BundleSHA256)
@@ -51,9 +51,9 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 		var mbe *http.MaxBytesError
 		switch {
 		case errors.Is(err, store.ErrTooLarge), errors.As(err, &mbe):
-			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("a csomag nagyobb a megengedettnél (%d MB)", s.opt.MaxUploadBytes>>20))
+			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the bundle exceeds the allowed size (%d MB)", s.opt.MaxUploadBytes>>20))
 		case errors.Is(err, store.ErrChecksum):
-			writeError(w, http.StatusBadRequest, "sérült feltöltés: az sha256 nem egyezik")
+			writeError(w, http.StatusBadRequest, "corrupt upload: sha256 mismatch")
 		default:
 			s.internal(w, r, err)
 		}
@@ -66,13 +66,13 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	if m.BundleSize != 0 && m.BundleSize != pending.Size {
-		writeError(w, http.StatusBadRequest, "sérült feltöltés: a méret nem egyezik")
+		writeError(w, http.StatusBadRequest, "corrupt upload: size mismatch")
 		return
 	}
 	m.BundleSize = pending.Size
 	info, err := validateBundle(pending, m.SessionID, s.opt.MaxUnpackedSize)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "érvénytelen csomag: "+err.Error())
+		writeError(w, http.StatusBadRequest, "invalid bundle: "+err.Error())
 		return
 	}
 	m.HasHistory, m.HasPatch = info.HasHistory, info.HasPatch
@@ -89,10 +89,10 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 	// The preview is computed in the background so the dashboard detail page loads instantly.
 	go func() {
 		if _, err := s.store.Preview(context.Background(), id); err != nil {
-			s.log.Warn("előnézet számítása sikertelen", "id", id, "err", err)
+			s.log.Warn("computing the preview failed", "id", id, "err", err)
 		}
 	}()
-	s.log.Info("új handoff", "id", id, "session", m.SessionID, "project", m.Git.ProjectKey,
+	s.log.Info("new handoff", "id", id, "session", m.SessionID, "project", m.Git.ProjectKey,
 		"size", m.BundleSize, "warnings", len(m.Warnings), "superseded", len(sup))
 	writeJSON(w, http.StatusCreated, protocol.CreateResponse{ID: id, Superseded: sup, Warnings: m.Warnings})
 }
@@ -118,17 +118,17 @@ func (s *Server) listHandoffs(w http.ResponseWriter, r *http.Request) {
 		Warning: q.Get("warning"), Query: q.Get("q"), Cursor: q.Get("cursor"),
 	}
 	if f.Status != "" && !validStatus[f.Status] {
-		writeError(w, http.StatusBadRequest, "ismeretlen status")
+		writeError(w, http.StatusBadRequest, "unknown status")
 		return
 	}
 	if f.Warning != "" && f.Warning != "any" && !codeRe.MatchString(f.Warning) {
-		writeError(w, http.StatusBadRequest, "ismeretlen warning kód")
+		writeError(w, http.StatusBadRequest, "unknown warning code")
 		return
 	}
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {
-			writeError(w, http.StatusBadRequest, "érvénytelen limit")
+			writeError(w, http.StatusBadRequest, "invalid limit")
 			return
 		}
 		f.Limit = n
@@ -136,7 +136,7 @@ func (s *Server) listHandoffs(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("since"); v != "" {
 		t, err := parseSince(v)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "érvénytelen since (RFC3339 vagy ÉÉÉÉ-HH-NN)")
+			writeError(w, http.StatusBadRequest, "invalid since (RFC3339 or YYYY-MM-DD)")
 			return
 		}
 		f.Since = t
@@ -164,7 +164,7 @@ func parseSince(v string) (time.Time, error) {
 func handoffID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if !session.ValidID(id) {
-		writeError(w, http.StatusNotFound, "nincs ilyen handoff")
+		writeError(w, http.StatusNotFound, "no such handoff")
 		return "", false
 	}
 	return id, true
@@ -192,12 +192,12 @@ func (s *Server) getBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.BundleAvailable {
-		writeError(w, http.StatusGone, "a csomag a megőrzési idő lejárta miatt törölve")
+		writeError(w, http.StatusGone, "the bundle was deleted after the retention period")
 		return
 	}
 	f, err := s.store.Blobs.Open(h.BundleSHA256)
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusGone, "a csomag fájlja hiányzik a szerverről")
+		writeError(w, http.StatusGone, "the bundle file is missing on the server")
 		return
 	}
 	if err != nil {
@@ -218,7 +218,7 @@ func (s *Server) pickup(w http.ResponseWriter, r *http.Request) {
 	}
 	var req protocol.PickupRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil || req.TargetCwd == "" {
-		writeError(w, http.StatusBadRequest, "target_cwd kötelező")
+		writeError(w, http.StatusBadRequest, "target_cwd is required")
 		return
 	}
 	err := s.store.Pickup(r.Context(), id, deviceFrom(r.Context()), clip(req.TargetCwd, maxPath))
@@ -254,7 +254,7 @@ func (s *Server) notFoundOr(w http.ResponseWriter, r *http.Request, err error) b
 	case err == nil:
 		return false
 	case errors.Is(err, store.ErrNotFound):
-		writeError(w, http.StatusNotFound, "nincs ilyen handoff")
+		writeError(w, http.StatusNotFound, "no such handoff")
 	default:
 		s.internal(w, r, err)
 	}

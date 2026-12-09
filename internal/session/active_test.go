@@ -27,31 +27,31 @@ func TestDetectActivity(t *testing.T) {
 	old := File{ID: fixtureID, ModTime: now.Add(-time.Hour)}
 
 	if a := DetectActivity(home, old, now); a.Active {
-		t.Errorf("halott pid + régi fájl: nem aktív, got %+v", a)
+		t.Errorf("dead pid + old file: not active, got %+v", a)
 	}
 	alive[100] = true
 	if a := DetectActivity(home, old, now); !a.Active || a.PID != 100 {
-		t.Errorf("élő pid: aktív, got %+v", a)
+		t.Errorf("live pid: active, got %+v", a)
 	}
 	alive[100] = false
 	fresh := File{ID: fixtureID, ModTime: now.Add(-10 * time.Second)}
 	if a := DetectActivity(home, fresh, now); !a.Active || a.PID != 0 {
-		t.Errorf("friss módosítás: aktív, got %+v", a)
+		t.Errorf("fresh modification: active, got %+v", a)
 	}
 	// A live pid of another session does not count.
 	alive[200] = true
 	if a := DetectActivity(home, old, now); a.Active {
-		t.Errorf("idegen session pidje: nem aktív, got %+v", a)
+		t.Errorf("pid of another session: not active, got %+v", a)
 	}
 	// A missing sessions directory is not an error either.
 	if a := DetectActivity(t.TempDir(), old, now); a.Active {
-		t.Errorf("üres home: %+v", a)
+		t.Errorf("empty home: %+v", a)
 	}
 }
 
 func TestProcessAliveSelf(t *testing.T) {
 	if !processAlive(os.Getpid()) {
-		t.Error("a saját folyamatnak élnie kell")
+		t.Error("the own process must be alive")
 	}
 }
 

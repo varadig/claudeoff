@@ -18,10 +18,10 @@ var shaRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func ValidSHA256(s string) bool { return shaRe.MatchString(s) }
 
 // ErrTooLarge: the upload exceeded the size limit.
-var ErrTooLarge = errors.New("a feltöltés túl nagy")
+var ErrTooLarge = errors.New("the upload is too large")
 
 // ErrChecksum: the sha256 of the uploaded content differs from the expected one.
-var ErrChecksum = errors.New("az sha256 ellenőrzőösszeg nem egyezik")
+var ErrChecksum = errors.New("the sha256 checksum does not match")
 
 // Blobs is a content-addressed file store: blobs/<sha256>. It stores the uploaded bundle unchanged.
 type Blobs struct{ dir string }
@@ -88,7 +88,7 @@ func (p *Pending) Discard() { os.Remove(p.tmp) }
 // Open opens the blob for reading.
 func (b *Blobs) Open(sha string) (*os.File, error) {
 	if !ValidSHA256(sha) {
-		return nil, fmt.Errorf("érvénytelen sha256: %q", sha)
+		return nil, fmt.Errorf("invalid sha256: %q", sha)
 	}
 	f, err := os.Open(b.path(sha))
 	if errors.Is(err, fs.ErrNotExist) {

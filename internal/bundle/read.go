@@ -20,7 +20,7 @@ func OpenJSONL(r io.Reader, sessionID string, fn func(io.Reader) error) error {
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return fmt.Errorf("a csomagban nincs %s", want)
+			return fmt.Errorf("the bundle does not contain %s", want)
 		}
 		if err != nil {
 			return err

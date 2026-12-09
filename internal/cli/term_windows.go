@@ -10,7 +10,7 @@ import (
 
 const cpUTF8 = 65001
 
-// setupConsole: the Windows console is not UTF-8 by default (e.g. code page 852), so Hungarian accented
+// setupConsole: the Windows console is not UTF-8 by default (e.g. code page 852), so accented
 // output and typed directory names would be garbled. We switch to UTF-8 for the run and restore afterwards,
 // because the code page belongs to the console window, not to the process.
 func setupConsole() (restore func()) {

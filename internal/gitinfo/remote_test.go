@@ -34,7 +34,7 @@ func TestParseRemote(t *testing.T) {
 			}
 			for _, secret := range []string{"SECRET", "pw@"} {
 				if strings.Contains(r.Key+r.Safe, secret) {
-					t.Errorf("hitelesítő adat szivárgott: %+v", r)
+					t.Errorf("credentials leaked: %+v", r)
 				}
 			}
 		})

@@ -26,7 +26,7 @@ func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Ext
 	ex := Extracted{Root: staging}
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return ex, fmt.Errorf("a csomag nem gzip: %w", err)
+		return ex, fmt.Errorf("the bundle is not gzip: %w", err)
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
@@ -37,7 +37,7 @@ func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Ext
 			break
 		}
 		if err != nil {
-			return ex, fmt.Errorf("hibás tar: %w", err)
+			return ex, fmt.Errorf("invalid tar: %w", err)
 		}
 		kind, _, err := classify(hdr.Name, sessionID)
 		if err != nil {
@@ -45,7 +45,7 @@ func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Ext
 		}
 		dst := filepath.Join(staging, filepath.FromSlash(strings.TrimSuffix(hdr.Name, "/")))
 		if rel, err := filepath.Rel(staging, dst); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return ex, fmt.Errorf("a bejegyzés a célmappán kívülre mutat: %q", hdr.Name)
+			return ex, fmt.Errorf("entry points outside the target directory: %q", hdr.Name)
 		}
 		switch hdr.Typeflag {
 		case tar.TypeDir:
@@ -69,13 +69,13 @@ func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Ext
 			}
 			total += n
 			if total > maxUncompressed {
-				return ex, fmt.Errorf("a kibontott tartalom túl nagy (> %d bájt)", maxUncompressed)
+				return ex, fmt.Errorf("the unpacked content is too large (> %d bytes)", maxUncompressed)
 			}
 			if !hdr.ModTime.IsZero() {
 				os.Chtimes(dst, hdr.ModTime, hdr.ModTime)
 			}
 		default:
-			return ex, fmt.Errorf("nem megengedett bejegyzéstípus: %q", hdr.Name)
+			return ex, fmt.Errorf("disallowed entry type: %q", hdr.Name)
 		}
 		switch kind {
 		case KindSessionJSONL:
@@ -89,7 +89,7 @@ func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Ext
 		}
 	}
 	if ex.JSONL == "" {
-		return ex, fmt.Errorf("a csomagból hiányzik a session/%s.jsonl", sessionID)
+		return ex, fmt.Errorf("the bundle is missing session/%s.jsonl", sessionID)
 	}
 	if !isDir(ex.AuxDir) {
 		ex.AuxDir = ""

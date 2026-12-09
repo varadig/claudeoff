@@ -24,7 +24,7 @@ func TestWriteValidateRoundTrip(t *testing.T) {
 	mustWrite(t, filepath.Join(aux, "custom-title.json"), `{"customTitle":"x"}`)
 	mustWrite(t, filepath.Join(hist, "abc@v1"), "old")
 	if err := os.Symlink("/etc/passwd", filepath.Join(aux, "link")); err != nil {
-		t.Logf("symlink nem hozható létre: %v", err)
+		t.Logf("cannot create a symlink: %v", err)
 	}
 
 	f := session.File{ID: sid, JSONL: jsonl, AuxDir: aux}
@@ -54,51 +54,51 @@ func TestWriteValidateRoundTrip(t *testing.T) {
 		t.Errorf("history/patch: %q %+v", b, ex)
 	}
 	if _, err := Validate(bytes.NewReader(buf.Bytes()), "22222222-2222-4333-8444-555555555555", 1<<20); err == nil {
-		t.Error("más session id-re hibát várunk")
+		t.Error("an error is expected for another session id")
 	}
-	if _, err := Validate(bytes.NewReader(buf.Bytes()), sid, 10); err == nil || !strings.Contains(err.Error(), "túl nagy") {
-		t.Errorf("mérethatár: %v", err)
+	if _, err := Validate(bytes.NewReader(buf.Bytes()), sid, 10); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Errorf("size limit: %v", err)
 	}
 }
 
 func TestValidateRejectsMalicious(t *testing.T) {
 	ok := tar.Header{Name: "session/" + sid + ".jsonl", Typeflag: tar.TypeReg, Mode: 0o600}
 	cases := map[string][]tar.Header{
-		"zip-slip ..":       {ok, {Name: "session/" + sid + "/../../../etc/x", Typeflag: tar.TypeReg}},
-		"abszolút":          {ok, {Name: "/etc/passwd", Typeflag: tar.TypeReg}},
-		"backslash":         {ok, {Name: `session\..\x`, Typeflag: tar.TypeReg}},
-		"windows meghajtó":  {ok, {Name: "C:/x", Typeflag: tar.TypeReg}},
-		"symlink":           {ok, {Name: "session/" + sid + "/l", Typeflag: tar.TypeSymlink, Linkname: "/etc"}},
-		"hardlink":          {ok, {Name: "session/" + sid + "/l", Typeflag: tar.TypeLink, Linkname: "session/" + sid + ".jsonl"}},
-		"ismeretlen előtag": {ok, {Name: "other/x", Typeflag: tar.TypeReg}},
-		"más session":       {{Name: "session/22222222-2222-4333-8444-555555555555.jsonl", Typeflag: tar.TypeReg}},
-		"hiányzó jsonl":     {{Name: "patch/x", Typeflag: tar.TypeReg}},
-		"ismétlődő":         {ok, ok},
-		"pont szegmens":     {ok, {Name: "session/" + sid + "/./x", Typeflag: tar.TypeReg}},
-		"gyökér fájlként":   {ok, {Name: "session", Typeflag: tar.TypeReg}},
-		"aux fájlként":      {ok, {Name: "session/" + sid, Typeflag: tar.TypeReg}},
+		"zip-slip ..":    {ok, {Name: "session/" + sid + "/../../../etc/x", Typeflag: tar.TypeReg}},
+		"absolute":       {ok, {Name: "/etc/passwd", Typeflag: tar.TypeReg}},
+		"backslash":      {ok, {Name: `session\..\x`, Typeflag: tar.TypeReg}},
+		"windows drive":  {ok, {Name: "C:/x", Typeflag: tar.TypeReg}},
+		"symlink":        {ok, {Name: "session/" + sid + "/l", Typeflag: tar.TypeSymlink, Linkname: "/etc"}},
+		"hardlink":       {ok, {Name: "session/" + sid + "/l", Typeflag: tar.TypeLink, Linkname: "session/" + sid + ".jsonl"}},
+		"unknown prefix": {ok, {Name: "other/x", Typeflag: tar.TypeReg}},
+		"other session":  {{Name: "session/22222222-2222-4333-8444-555555555555.jsonl", Typeflag: tar.TypeReg}},
+		"missing jsonl":  {{Name: "patch/x", Typeflag: tar.TypeReg}},
+		"duplicate":      {ok, ok},
+		"pont szegmens":  {ok, {Name: "session/" + sid + "/./x", Typeflag: tar.TypeReg}},
+		"root as a file": {ok, {Name: "session", Typeflag: tar.TypeReg}},
+		"aux as a file":  {ok, {Name: "session/" + sid, Typeflag: tar.TypeReg}},
 	}
 	for name, hdrs := range cases {
 		t.Run(name, func(t *testing.T) {
 			data := makeTar(t, hdrs)
 			if _, err := Validate(bytes.NewReader(data), sid, 1<<20); err == nil {
-				t.Error("Validate: hibát várunk")
+				t.Error("Validate: an error is expected")
 			}
 			// Extract itself also protects (not only Validate) and writes nothing outside the staging dir.
 			parent := t.TempDir()
 			stg := filepath.Join(parent, "stg")
 			os.Mkdir(stg, 0o700)
-			if _, err := Extract(bytes.NewReader(data), sid, stg, 1<<20); err == nil && name != "ismétlődő" && name != "gyökér fájlként" && name != "aux fájlként" {
-				t.Error("Extract: hibát várunk")
+			if _, err := Extract(bytes.NewReader(data), sid, stg, 1<<20); err == nil && name != "duplicate" && name != "root as a file" && name != "aux as a file" {
+				t.Error("Extract: an error is expected")
 			}
 			entries, _ := os.ReadDir(parent)
 			if len(entries) != 1 {
-				t.Errorf("a staging mappán kívül fájl keletkezett: %v", entries)
+				t.Errorf("a file was created outside the staging directory: %v", entries)
 			}
 		})
 	}
 	if _, err := Validate(strings.NewReader("nem gzip"), sid, 1<<20); err == nil {
-		t.Error("nem gzip bemenetre hibát várunk")
+		t.Error("an error is expected for non-gzip input")
 	}
 }
 
@@ -110,10 +110,10 @@ func TestValidateAcceptsRootDirs(t *testing.T) {
 		{Name: "history/", Typeflag: tar.TypeDir},
 	}
 	if _, err := Validate(bytes.NewReader(makeTar(t, hdrs[1:])), sid, 1<<20); err != nil {
-		t.Errorf("szabványos tar gyökérkönyvtárakkal: %v", err)
+		t.Errorf("standard tar with root directories: %v", err)
 	}
 	if _, err := Validate(bytes.NewReader(makeTar(t, hdrs)), sid, 1<<20); err == nil {
-		t.Error("a ./ bejegyzést továbbra is elutasítjuk")
+		t.Error("the ./ entry is still rejected")
 	}
 }
 

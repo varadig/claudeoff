@@ -29,10 +29,10 @@ func TestFromGit(t *testing.T) {
 		{"dirty", with(gh, func(i *gitinfo.Info) { i.DirtyCount = 3 }), []Code{DirtyTree}},
 		{"ahead", with(gh, func(i *gitinfo.Info) { i.Ahead = 2 }), []Code{Unpushed}},
 		{"nincs upstream", with(gh, func(i *gitinfo.Info) { i.Upstream = "" }), []Code{Unpushed}},
-		{"upstream törölve", with(gh, func(i *gitinfo.Info) { i.UpstreamGone = true }), []Code{Unpushed}},
+		{"upstream deleted", with(gh, func(i *gitinfo.Info) { i.UpstreamGone = true }), []Code{Unpushed}},
 		{"detached", with(gh, func(i *gitinfo.Info) { i.Detached, i.Branch = true, "" }), []Code{Unpushed}},
-		{"üres repo, nincs commit", with(gh, func(i *gitinfo.Info) { i.HasCommits, i.Upstream = false, "" }), []Code{}},
-		{"behind önmagában nem gond", with(gh, func(i *gitinfo.Info) { i.Behind = 5 }), []Code{}},
+		{"empty repo, no commit", with(gh, func(i *gitinfo.Info) { i.HasCommits, i.Upstream = false, "" }), []Code{}},
+		{"behind alone is not a problem", with(gh, func(i *gitinfo.Info) { i.Behind = 5 }), []Code{}},
 		{"minden egyszerre", gitinfo.Info{IsRepo: true, HasCommits: true, Branch: "x", RemoteURL: "git@gitlab.com:a/b.git", DirtyCount: 1},
 			[]Code{NoGitHubRemote, DirtyTree, Unpushed}},
 	}
@@ -44,7 +44,7 @@ func TestFromGit(t *testing.T) {
 			}
 			for _, w := range ws {
 				if w.Message == "" || w.Hint == "" || !w.Blocking() {
-					t.Errorf("hiányos vagy nem megerősítést kérő figyelmeztetés: %+v", w)
+					t.Errorf("incomplete warning or one that does not ask for confirmation: %+v", w)
 				}
 			}
 		})
@@ -57,7 +57,7 @@ func TestNonGitWarnings(t *testing.T) {
 		t.Errorf("Active: %+v", a)
 	}
 	if Version("2.1.1", "2.1.1") != nil || Version("", "2.1.1") != nil {
-		t.Error("egyező/ismeretlen verzióra nem kell figyelmeztetés")
+		t.Error("no warning for equal or unknown versions")
 	}
 	if w := Version("2.1.318", "2.1.329"); w == nil || w.Code != VersionMismatch || w.Blocking() {
 		t.Errorf("Version: %+v", w)

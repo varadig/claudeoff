@@ -20,13 +20,13 @@ case "$arch" in
   aarch64|arm64) goarch=arm64; goarm= ;;
   armv7l|armv6l) goarch=arm;   goarm=7 ;;
   x86_64)        goarch=amd64; goarm= ;;
-  *) echo "ismeretlen architektúra: $arch" >&2; exit 1 ;;
+  *) echo "unknown architecture: $arch" >&2; exit 1 ;;
 esac
 
 version="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo dev)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-echo "==> fordítás: linux/$goarch${goarm:+ v$goarm} ($version)"
+echo "==> building: linux/$goarch${goarm:+ v$goarm} ($version)"
 (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=$goarch GOARM=$goarm "$GO" build -trimpath \
   -ldflags "-s -w -X github.com/varadig/claudeoff/internal/version.Version=$version" \
   -o "$out/claudeoffd" ./cmd/claudeoffd)
@@ -46,7 +46,7 @@ done
 # There the encoding is declared by the server's Content-Type header (charset=utf-8).
 sed '1s/^\xEF\xBB\xBF//' "$ROOT/scripts/setup-windows.ps1" > "$out/downloads/setup-windows.ps1"
 
-echo "==> feltöltés: $TARGET"
+echo "==> uploading: $TARGET"
 scp -q "$out/claudeoffd" "$ROOT/deploy/claudeoffd.service" "$ROOT/deploy/server.toml" "$TARGET:/tmp/"
 ssh "$TARGET" 'rm -rf /tmp/claudeoff-downloads && mkdir -m 0700 /tmp/claudeoff-downloads'
 scp -q "$out"/downloads/* "$TARGET:/tmp/claudeoff-downloads/"

@@ -34,14 +34,14 @@ type InstallResult struct {
 }
 
 // ErrConflict: the local session differs from the downloaded one; without --force we do not overwrite it.
-var ErrConflict = errors.New("a session már létezik helyben, és eltér a letöltöttől")
+var ErrConflict = errors.New("the session already exists locally and differs from the downloaded one")
 
 // Install places the unpacked bundle into the project directory: rewrites paths in the .jsonl files,
 // and overwrites an existing, different session only with Force and after a .bak backup. It never deletes data.
 func Install(ex Extracted, opt InstallOptions) (InstallResult, error) {
 	res := InstallResult{JSONL: filepath.Join(opt.ProjectDir, opt.SessionID+".jsonl")}
 	if !session.ValidID(opt.SessionID) {
-		return res, fmt.Errorf("érvénytelen session id")
+		return res, fmt.Errorf("invalid session id")
 	}
 
 	// 1. Rewrite inside the staging directory.

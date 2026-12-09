@@ -24,14 +24,14 @@ const (
 // sanitizeMeta checks the required fields and truncates overly long texts.
 func sanitizeMeta(m *protocol.HandoffMeta) error {
 	if !session.ValidID(m.SessionID) {
-		return fmt.Errorf("érvénytelen session_id")
+		return fmt.Errorf("invalid session_id")
 	}
 	m.SessionID = strings.ToLower(m.SessionID)
 	if !store.ValidSHA256(m.BundleSHA256) {
-		return fmt.Errorf("érvénytelen bundle_sha256 (64 kisbetűs hex kell)")
+		return fmt.Errorf("invalid bundle_sha256 (64 lowercase hex characters required)")
 	}
 	if m.Cwd == "" {
-		return fmt.Errorf("hiányzó cwd")
+		return fmt.Errorf("missing cwd")
 	}
 	for _, f := range []struct {
 		p   *string

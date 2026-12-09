@@ -64,13 +64,13 @@ func TestLoginPushListPull(t *testing.T) {
 		t.Errorf("a konfig joga %v, nem 0600", st.Mode().Perm())
 	}
 	if code, out := run(t, "push", "--dir", src); code == 0 || !strings.Contains(out, "NO_GIT") || !strings.Contains(out, "--yes") {
-		t.Errorf("figyelmeztetésnél --yes nélkül nem interaktívan meg kell állnia: %d %s", code, out)
+		t.Errorf("with warnings and no --yes it must stop in non-interactive mode: %d %s", code, out)
 	}
 	code, out := run(t, "push", "--dir", src, "--yes", "--note", "teszt")
 	if code != 0 || !strings.Contains(out, "NO_GIT") || !strings.Contains(out, "Handoff:") {
 		t.Fatalf("push: %d %s", code, out)
 	}
-	if code, out := run(t, "list", "--warning", "NO_GIT"); code != 0 || !strings.Contains(out, "src proj") || !strings.Contains(out, "várakozik") {
+	if code, out := run(t, "list", "--warning", "NO_GIT"); code != 0 || !strings.Contains(out, "src proj") || !strings.Contains(out, "waiting") {
 		t.Errorf("list: %d %s", code, out)
 	}
 
@@ -81,7 +81,7 @@ func TestLoginPushListPull(t *testing.T) {
 	dstHome := filepath.Join(base, "dst-claude")
 	t.Setenv("CLAUDE_CONFIG_DIR", dstHome)
 	code, out = run(t, "pull", "--latest", "--into", dst)
-	if code != 0 || !strings.Contains(out, "NO_GIT") || !strings.Contains(out, "sha256 rendben") {
+	if code != 0 || !strings.Contains(out, "NO_GIT") || !strings.Contains(out, "sha256 ok") {
 		t.Fatalf("pull: %d %s", code, out)
 	}
 	placed := filepath.Join(dstHome, "projects", session.EncodeCwd(dstReal), sid+".jsonl")
@@ -89,15 +89,15 @@ func TestLoginPushListPull(t *testing.T) {
 	if err != nil || string(b) != line(dstReal) {
 		t.Fatalf("elhelyezett session: %q %v\n want %q", b, err, line(dstReal))
 	}
-	if code, out := run(t, "list"); code != 0 || !strings.Contains(out, "átvéve: teszt-mac") {
-		t.Errorf("pickup után: %s", out)
+	if code, out := run(t, "list"); code != 0 || !strings.Contains(out, "picked up: teszt-mac") {
+		t.Errorf("after pickup: %s", out)
 	}
 	// map + resume with the project key; without running claude (pull instead of --resume).
 	if code, out := run(t, "map", "src proj", dst); code != 0 {
 		t.Errorf("map: %s", out)
 	}
-	if code, out := run(t, "pull", "--latest", "--project", "src proj"); code != 0 || !strings.Contains(out, "naprakész") {
-		t.Errorf("pull a map-elt mappába: %d %s", code, out)
+	if code, out := run(t, "pull", "--latest", "--project", "src proj"); code != 0 || !strings.Contains(out, "up to date") {
+		t.Errorf("pull into the mapped directory: %d %s", code, out)
 	}
 }
 

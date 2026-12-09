@@ -29,5 +29,5 @@ func checkDataOwner(dataDir string) error {
 	if u, err := user.LookupId(name); err == nil {
 		name = u.Username
 	}
-	return fmt.Errorf("a %s a(z) %s user tulajdona; root-ként ne írj bele, futtasd így: sudo -u %s claudeoffd device <alparancs>", dataDir, name, name)
+	return fmt.Errorf("%s is owned by user %s; do not write to it as root, run: sudo -u %s claudeoffd device <subcommand>", dataDir, name, name)
 }

@@ -61,10 +61,10 @@ func TestSummarizeCRLFAndCustomTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.Title != "Egyedi cím" || s.TitleSource != "custom-title" {
-		t.Errorf("custom-title elsőbbsége: got %q (%s)", s.Title, s.TitleSource)
+		t.Errorf("custom-title precedence: got %q (%s)", s.Title, s.TitleSource)
 	}
 	if s.BadLines != 0 {
-		t.Errorf("CRLF sorok nem lehetnek hibásak, BadLines=%d", s.BadLines)
+		t.Errorf("CRLF lines must not count as bad, BadLines=%d", s.BadLines)
 	}
 }
 
@@ -79,10 +79,10 @@ func TestSummarizeFallbacks(t *testing.T) {
 		t.Errorf("TitleSource = %q", s.TitleSource)
 	}
 	if n := len([]rune(s.Title)); n != titleMaxRunes {
-		t.Errorf("cím hossza %d rúna, want %d", n, titleMaxRunes)
+		t.Errorf("title length %d runes, want %d", n, titleMaxRunes)
 	}
 	if !s.LastTS.IsZero() {
-		t.Errorf("hibás timestamp nem számíthat")
+		t.Errorf("an invalid timestamp must not count")
 	}
 	// Fields that are entirely empty / of the wrong type do not cause errors either.
 	if _, err := Summarize(strings.NewReader(`{"type":5,"cwd":["x"]}` + "\n\n[]\nnull\n")); err != nil {

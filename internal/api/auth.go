@@ -29,12 +29,12 @@ func (s *Server) requireDevice(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || tok == "" {
-			writeError(w, http.StatusUnauthorized, "hiányzó token (Authorization: Bearer …)")
+			writeError(w, http.StatusUnauthorized, "missing token (Authorization: Bearer …)")
 			return
 		}
 		dev, err := s.store.DeviceByToken(r.Context(), strings.TrimSpace(tok))
 		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusUnauthorized, "ismeretlen vagy visszavont token")
+			writeError(w, http.StatusUnauthorized, "unknown or revoked token")
 			return
 		}
 		if err != nil {
@@ -42,7 +42,7 @@ func (s *Server) requireDevice(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if err := s.store.TouchDevice(r.Context(), dev.ID, r.Header.Get("X-Claudeoff-OS"), r.Header.Get("X-Claudeoff-Arch")); err != nil {
-			s.log.Warn("last_seen frissítés sikertelen", "device", dev.Name, "err", err)
+			s.log.Warn("updating last_seen failed", "device", dev.Name, "err", err)
 		}
 		if name, ok := r.Context().Value(logNameKey).(*string); ok {
 			*name = dev.Name

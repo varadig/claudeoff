@@ -17,7 +17,7 @@ func TestTail(t *testing.T) {
 	}
 	// user prompt, assistant (Write tool + text merged), user prompt
 	if len(ms) != 3 {
-		t.Fatalf("üzenetek: %d %+v", len(ms), ms)
+		t.Fatalf("messages: %d %+v", len(ms), ms)
 	}
 	if ms[0].Role != "user" || ms[1].Role != "assistant" || ms[2].Role != "user" {
 		t.Errorf("szerepek: %+v", ms)

@@ -16,7 +16,7 @@ const RecentWriteWindow = 30 * time.Second
 type Activity struct {
 	Active bool
 	PID    int    // if alive according to ~/.claude/sessions/<pid>.json
-	Reason string // human-readable Hungarian reason
+	Reason string // human-readable reason
 }
 
 // pidAlive is per platform (alive_unix.go, alive_windows.go); replaceable in tests.
@@ -41,11 +41,11 @@ func DetectActivity(claudeHome string, f File, now time.Time) Activity {
 			continue
 		}
 		if pidAlive(v.PID) {
-			return Activity{Active: true, PID: v.PID, Reason: "egy futó Claude Code folyamat (pid " + strconv.Itoa(v.PID) + ") használja"}
+			return Activity{Active: true, PID: v.PID, Reason: "a running Claude Code process (pid " + strconv.Itoa(v.PID) + ") is using it"}
 		}
 	}
 	if !f.ModTime.IsZero() && now.Sub(f.ModTime) < RecentWriteWindow {
-		return Activity{Active: true, Reason: "a session-fájl az elmúlt 30 másodpercben módosult"}
+		return Activity{Active: true, Reason: "the session file was modified in the last 30 seconds"}
 	}
 	return Activity{}
 }

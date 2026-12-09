@@ -60,10 +60,10 @@ func (u *UI) Printf(format string, a ...any) { fmt.Fprintf(u.Out, format, a...) 
 // Warnings prints the warnings prominently (code, explanation, what to do).
 func (u *UI) Warnings(ws []warning.Warning) {
 	if len(ws) == 0 {
-		u.Printf("%s\n", u.c(cGreen, "✓ Nincs figyelmeztetés: a kód GitHubon van, minden commitolva és pusholva."))
+		u.Printf("%s\n", u.c(cGreen, "✓ No warnings: the code is on GitHub, everything is committed and pushed."))
 		return
 	}
-	u.Printf("\n%s\n", u.c(cBold+cYellow, fmt.Sprintf("⚠  %d FIGYELMEZTETÉS", len(ws))))
+	u.Printf("\n%s\n", u.c(cBold+cYellow, fmt.Sprintf("⚠  %d WARNING(S)", len(ws))))
 	for _, w := range ws {
 		col := cYellow
 		if w.Code == warning.NoGit || w.Code == warning.NoGitHubRemote {
@@ -82,10 +82,10 @@ func (u *UI) Confirm(q string) bool {
 	if !u.Interactive {
 		return false
 	}
-	u.Printf("%s [i/N] ", q)
+	u.Printf("%s [y/N] ", q)
 	line, _ := u.line()
 	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "i", "igen", "y", "yes":
+	case "y", "yes":
 		return true
 	}
 	return false
@@ -98,7 +98,7 @@ func (u *UI) line() (string, error) {
 	return u.reader.ReadString('\n')
 }
 
-// ago is a human relative time ("5 perce" = 5 minutes ago).
+// ago is a human relative time ("5m ago").
 func ago(t time.Time, now time.Time) string {
 	if t.IsZero() {
 		return "-"
@@ -106,13 +106,13 @@ func ago(t time.Time, now time.Time) string {
 	d := now.Sub(t)
 	switch {
 	case d < time.Minute:
-		return "épp most"
+		return "just now"
 	case d < time.Hour:
-		return fmt.Sprintf("%d perce", int(d.Minutes()))
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d órája", int(d.Hours()))
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
 	default:
-		return fmt.Sprintf("%d napja", int(d.Hours()/24))
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
 	}
 }
 

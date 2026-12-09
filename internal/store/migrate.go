@@ -86,7 +86,7 @@ CREATE TABLE pickups (
 );
 CREATE INDEX pickups_handoff ON pickups(handoff_seq, picked_at);
 
--- rowid = handoffs.seq; remove_diacritics: „fuggveny” is megtalálja a „függvény”-t.
+-- rowid = handoffs.seq; remove_diacritics: "fuggveny" also finds "függvény".
 CREATE VIRTUAL TABLE handoffs_fts USING fts5(
 	title, first_prompt, last_user_msg, last_assistant_msg, note, project, branch, device,
 	tokenize = 'unicode61 remove_diacritics 2'
@@ -103,7 +103,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		return err
 	}
 	if v > len(migrations) {
-		return fmt.Errorf("az adatbázis újabb verziójú (%d), mint ez a program (%d)", v, len(migrations))
+		return fmt.Errorf("the database is newer (%d) than this program supports (%d)", v, len(migrations))
 	}
 	for i := v; i < len(migrations); i++ {
 		err := s.tx(ctx, func(tx *sql.Tx) error {
@@ -114,7 +114,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		})
 		if err != nil {
-			return fmt.Errorf("%d. migráció: %w", i+1, err)
+			return fmt.Errorf("migration %d: %w", i+1, err)
 		}
 	}
 	return nil

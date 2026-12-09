@@ -13,24 +13,24 @@ func TestLoadConfig(t *testing.T) {
 	dir := t.TempDir()
 	c, err := LoadConfig(filepath.Join(dir, "nincs.toml"), false)
 	if err != nil || c != Defaults() {
-		t.Fatalf("hiányzó, nem explicit: %+v %v", c, err)
+		t.Fatalf("missing, not explicit: %+v %v", c, err)
 	}
 	if _, err := LoadConfig(filepath.Join(dir, "nincs.toml"), true); err == nil {
-		t.Error("hiányzó explicit konfig: hiba kell")
+		t.Error("missing explicit config: an error is expected")
 	}
 	p := filepath.Join(dir, "server.toml")
 	os.WriteFile(p, []byte("listen = \"192.168.1.10:7777\"\ndata_dir = \"/srv/claudeoff\"\nmax_upload_mb = 300\n"), 0o600)
 	c, err = LoadConfig(p, true)
 	if err != nil || c.Listen != "192.168.1.10:7777" || c.DataDir != "/srv/claudeoff" || c.MaxUploadMB != 300 || c.RetentionDays != 90 {
-		t.Errorf("betöltés: %+v %v", c, err)
+		t.Errorf("loading: %+v %v", c, err)
 	}
 	os.WriteFile(p, []byte("listn = \":1\"\n"), 0o600)
 	if _, err := LoadConfig(p, true); err == nil || !strings.Contains(err.Error(), "listn") {
-		t.Errorf("elírt kulcs: %v", err)
+		t.Errorf("mistyped key: %v", err)
 	}
 	os.WriteFile(p, []byte("max_upload_mb = 0\n"), 0o600)
 	if _, err := LoadConfig(p, true); err == nil {
-		t.Error("érvénytelen érték")
+		t.Error("invalid value")
 	}
 }
 
@@ -48,39 +48,39 @@ func TestDeviceCommands(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("add: %d %s", code, errs)
 	}
-	tok := regexp.MustCompile(`claudeoff login http://cod.lan (\S+)`).FindStringSubmatch(out)
+	tok := regexp.MustCompile(`claudeoff login http://<server> (\S+)`).FindStringSubmatch(out)
 	if tok == nil || len(tok[1]) < 40 {
-		t.Fatalf("a kimenetben nincs login parancs: %s", out)
+		t.Fatalf("no login command in the output: %s", out)
 	}
 	if code, _, _ := run(t, "device", "add", "mac-intel", "--data", data); code == 0 {
-		t.Error("duplikált név")
+		t.Error("duplicate name")
 	}
 	code, out, _ = run(t, "device", "list", "--data", data)
 	if code != 0 || !strings.Contains(out, "mac-intel") || strings.Contains(out, tok[1]) {
 		t.Errorf("list: %d %s", code, out)
 	}
 	if code, _, _ := run(t, "device", "revoke", "--data", data, "mac-intel"); code != 0 {
-		t.Error("revoke (név a flag után)")
+		t.Error("revoke (name after the flag)")
 	}
 	_, out, _ = run(t, "device", "list", "--data", data)
-	if !strings.Contains(out, "visszavonva") {
-		t.Errorf("list revoke után: %s", out)
+	if !strings.Contains(out, "revoked") {
+		t.Errorf("list after revoke: %s", out)
 	}
 	if code, _, _ := run(t, "device", "revoke", "mac-intel", "--data", data); code == 0 {
-		t.Error("második revoke")
+		t.Error("second revoke")
 	}
 	if code, _, _ := run(t, "device"); code == 0 {
-		t.Error("hiányzó alparancs")
+		t.Error("missing subcommand")
 	}
 }
 
 func TestServeRefusesPublicListen(t *testing.T) {
 	t.Setenv("CLAUDEOFF_CONFIG", "")
 	code, _, errs := run(t, "serve", "--data", t.TempDir(), "--listen", "8.8.8.8:7777")
-	if code == 0 || !strings.Contains(errs, "publikus") {
-		t.Errorf("publikus listen: %d %s", code, errs)
+	if code == 0 || !strings.Contains(errs, "public address") {
+		t.Errorf("public listen: %d %s", code, errs)
 	}
 	if code, _, _ := run(t, "ismeretlen"); code != 2 {
-		t.Error("ismeretlen parancs exit 2")
+		t.Error("unknown command exits with 2")
 	}
 }

@@ -22,12 +22,12 @@ import (
 
 func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	fs := newFlags("push", ui)
-	sessionID := fs.String("session", "", "session id (alap: a mappa legutóbbi sessionje)")
-	latest := fs.Bool("latest", false, "a legutóbbi session választás nélkül")
-	dir := fs.String("dir", "", "projekt mappa (alap: az aktuális)")
-	note := fs.String("note", "", "megjegyzés a handoffhoz")
-	withHistory := fs.Bool("with-history", false, "a rewind-adatok (~/.claude/file-history) is menjenek")
-	yes := fs.Bool("yes", false, "figyelmeztetések esetén se kérdezzen")
+	sessionID := fs.String("session", "", "session id (default: the latest session of the directory)")
+	latest := fs.Bool("latest", false, "the latest session without asking")
+	dir := fs.String("dir", "", "project directory (default: the current one)")
+	note := fs.String("note", "", "a note for the handoff")
+	withHistory := fs.Bool("with-history", false, "also send the rewind data (~/.claude/file-history)")
+	yes := fs.Bool("yes", false, "do not ask even when there are warnings")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -65,9 +65,9 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	}
 
 	ui.Printf("%s %s\n", ui.c(cBold, "Session:"), clipRunes(orDash(sum.Title), 70))
-	ui.Printf("  id %s · %d üzenet · mikori állapot: %s (%s)\n", f.ID, sum.MsgCount,
+	ui.Printf("  id %s · %d messages · state as of: %s (%s)\n", f.ID, sum.MsgCount,
 		fmtTime(sum.LastTS), ago(sum.LastTS, time.Now()))
-	ui.Printf("  projekt: %s\n", projectDir)
+	ui.Printf("  project: %s\n", projectDir)
 
 	git, err := gitinfo.Collect(ctx, projectDir)
 	if err != nil {
@@ -81,9 +81,9 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	ui.Warnings(ws)
 	if len(ws) > 0 && !*yes {
 		if !ui.Interactive {
-			return fmt.Errorf("figyelmeztetések vannak; nem interaktív módban a --yes kapcsolóval folytatható")
+			return fmt.Errorf("there are warnings; in non-interactive mode continue with --yes")
 		}
-		if !ui.Confirm("Így is feltöltsem?") {
+		if !ui.Confirm("Upload anyway?") {
 			return errAborted
 		}
 	}
@@ -93,7 +93,7 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 		if h := filepath.Join(home, "file-history", f.ID); isDir(h) {
 			opt.HistoryDir = h
 		} else {
-			ui.Printf("%s nincs rewind-adat ehhez a sessionhöz, kihagyva\n", ui.c(cDim, "·"))
+			ui.Printf("%s no rewind data for this session, skipped\n", ui.c(cDim, "·"))
 		}
 	}
 	tmp, sha, size, err := writeBundle(f, opt)
@@ -109,18 +109,18 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 		LastAssistantMsg: sum.LastAssistantMsg, MsgCount: sum.MsgCount, Git: git, Warnings: ws,
 		Note: *note, HasHistory: opt.HistoryDir != "", BundleSHA256: sha, BundleSize: size,
 	}
-	ui.Printf("Feltöltés (%s)… ", humanBytes(size))
+	ui.Printf("Uploading (%s)… ", humanBytes(size))
 	res, err := api.Push(ctx, meta, tmp)
 	if err != nil {
 		ui.Printf("\n")
 		return err
 	}
-	ui.Printf("%s\n", ui.c(cGreen, "kész"))
+	ui.Printf("%s\n", ui.c(cGreen, "done"))
 	ui.Printf("%s Handoff: %s", ui.c(cGreen, "✓"), ui.c(cBold, res.ID))
 	if len(res.Superseded) > 0 {
-		ui.Printf(" (%d korábbi verziót felváltott)", len(res.Superseded))
+		ui.Printf(" (superseded %d earlier version(s))", len(res.Superseded))
 	}
-	ui.Printf("\n  Folytatás másik gépen: %s\n", ui.c(cCyan, "claudeoff resume"))
+	ui.Printf("\n  Continue on another machine: %s\n", ui.c(cCyan, "claudeoff resume"))
 	return nil
 }
 
@@ -138,7 +138,7 @@ func pickSession(ui *UI, home, projectDir, id string, latest bool) (session.File
 		return session.File{}, err
 	}
 	if len(files) == 0 {
-		return session.File{}, fmt.Errorf("ehhez a mappához nincs Claude Code session (%s)", pdir)
+		return session.File{}, fmt.Errorf("no Claude Code session for this directory (%s)", pdir)
 	}
 	// "Recent": modified within 24 hours of the latest one.
 	var recent []session.File
@@ -150,12 +150,12 @@ func pickSession(ui *UI, home, projectDir, id string, latest bool) (session.File
 	if latest || len(recent) == 1 || !ui.Interactive {
 		return files[0], nil
 	}
-	ui.Printf("Több friss session van ebben a projektben:\n")
+	ui.Printf("There are several recent sessions in this project:\n")
 	for i, f := range recent {
 		s, _ := session.SummarizeFile(f)
 		ui.Printf("  %d) %s  %s  %s\n", i+1, ui.c(cDim, ago(f.ModTime, time.Now())), short(f.ID), clipRunes(orDash(s.Title), 60))
 	}
-	ui.Printf("Melyiket töltsem fel? [1] ")
+	ui.Printf("Which one should I upload? [1] ")
 	line, _ := ui.line()
 	line = strings.TrimSpace(line)
 	if line == "" {
@@ -205,7 +205,7 @@ func isDir(p string) bool {
 
 func orDash(s string) string {
 	if s == "" {
-		return "(cím nélkül)"
+		return "(untitled)"
 	}
 	return s
 }

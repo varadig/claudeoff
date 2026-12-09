@@ -78,7 +78,7 @@ func (s *Store) CreateHandoff(ctx context.Context, dev protocol.Device, m protoc
 func upsertProject(ctx context.Context, tx *sql.Tx, g gitinfo.Info) (int64, string, error) {
 	key := g.ProjectKey
 	if key == "" {
-		key = "(ismeretlen)"
+		key = "(unknown)"
 	}
 	name := path.Base(strings.ReplaceAll(key, `\`, "/"))
 	var id int64

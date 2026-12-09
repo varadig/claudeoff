@@ -41,7 +41,7 @@ func meta(session, project, title string, ws ...warning.Code) protocol.HandoffMe
 		BundleSHA256: hex.EncodeToString(make([]byte, 32)), BundleSize: 10,
 	}
 	for _, c := range ws {
-		m.Warnings = append(m.Warnings, warning.Warning{Code: c, Message: string(c) + " üzenet", Hint: "teendő"})
+		m.Warnings = append(m.Warnings, warning.Warning{Code: c, Message: string(c) + " message", Hint: "to do"})
 	}
 	return m
 }
@@ -51,7 +51,7 @@ func TestMigrateIdempotent(t *testing.T) {
 	s.Close()
 	s2, err := Open(ctx, dir)
 	if err != nil {
-		t.Fatalf("második megnyitás: %v", err)
+		t.Fatalf("second open: %v", err)
 	}
 	s2.Close()
 	if _, err := os.Stat(filepath.Join(dir, "claudeoff.db")); err != nil {
@@ -66,10 +66,10 @@ func TestDevices(t *testing.T) {
 		t.Fatalf("AddDevice: %v, token len %d", err, len(tok))
 	}
 	if _, _, err := s.AddDevice(ctx, "mac-intel"); err == nil {
-		t.Error("ugyanazzal a névvel két aktív gép nem lehet")
+		t.Error("two active machines cannot share a name")
 	}
 	if _, _, err := s.AddDevice(ctx, "rossz név/../"); err == nil {
-		t.Error("érvénytelen név")
+		t.Error("invalid name")
 	}
 	got, err := s.DeviceByToken(ctx, tok)
 	if err != nil || got.ID != d.ID {
@@ -82,18 +82,18 @@ func TestDevices(t *testing.T) {
 	var n int
 	s.db.QueryRow(`SELECT count(*) FROM devices WHERE token_hash = ?`, tok).Scan(&n)
 	if n != 0 {
-		t.Error("a token nyersen tárolódott")
+		t.Error("the token was stored in the clear")
 	}
 	must(t, s.TouchDevice(ctx, d.ID, "windows", "amd64"))
 	must(t, s.RevokeDevice(ctx, "mac-intel"))
 	if _, err := s.DeviceByToken(ctx, tok); !errors.Is(err, ErrNotFound) {
-		t.Error("visszavont token nem működhet")
+		t.Error("a revoked token must not work")
 	}
 	if err := s.RevokeDevice(ctx, "mac-intel"); !errors.Is(err, ErrNotFound) {
-		t.Error("kétszeri visszavonás")
+		t.Error("revoking twice")
 	}
 	if _, _, err := s.AddDevice(ctx, "mac-intel"); err != nil {
-		t.Errorf("visszavonás után újra felvehető: %v", err)
+		t.Errorf("can be added again after revoking: %v", err)
 	}
 	ds, _ := s.Devices(ctx)
 	if len(ds) != 2 || ds[0].RevokedAt != nil || ds[1].RevokedAt == nil || ds[1].OS != "windows" {
@@ -124,7 +124,7 @@ func TestHandoffLifecycle(t *testing.T) {
 	must(t, s.Pickup(ctx, id1, win, `C:\Users\varad\Develop\Wanderer`))
 	h, _ = s.Handoff(ctx, id1)
 	if h.Status != protocol.StatusPicked || len(h.Pickups) != 1 || h.Pickups[0].Device != "win" {
-		t.Fatalf("Pickup után: %+v", h)
+		t.Fatalf("After pickup: %+v", h)
 	}
 
 	id2, sup, err := s.CreateHandoff(ctx, win, meta(sess, "wanderer", "Második"))
@@ -133,7 +133,7 @@ func TestHandoffLifecycle(t *testing.T) {
 	}
 	h, _ = s.Handoff(ctx, id1)
 	if h.Status != protocol.StatusSuperseded {
-		t.Errorf("régi státusz: %s", h.Status)
+		t.Errorf("old status: %s", h.Status)
 	}
 	// Picking up a superseded handoff does not set it back to picked.
 	must(t, s.Pickup(ctx, id1, mac, "/x"))
@@ -145,13 +145,13 @@ func TestHandoffLifecycle(t *testing.T) {
 		t.Errorf("archive: %s", h.Status)
 	}
 	if err := s.Archive(ctx, "nincs"); !errors.Is(err, ErrNotFound) {
-		t.Error("nem létező archive")
+		t.Error("archive of a nonexistent handoff")
 	}
 	if _, err := s.Handoff(ctx, "nincs"); !errors.Is(err, ErrNotFound) {
-		t.Error("nem létező handoff")
+		t.Error("nonexistent handoff")
 	}
 	if err := s.Pickup(ctx, "nincs", mac, "/x"); !errors.Is(err, ErrNotFound) {
-		t.Error("nem létező pickup")
+		t.Error("pickup of a nonexistent handoff")
 	}
 }
 
@@ -189,18 +189,18 @@ func TestListFilters(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}
 	}
-	eq("mind, legújabb elöl", ids(Filter{}), c, b, a)
+	eq("all, newest first", ids(Filter{}), c, b, a)
 	eq("projekt", ids(Filter{Project: "github.com/demo/amber"}), c, b)
-	eq("gép", ids(Filter{Device: "mac"}), c, a)
-	eq("státusz", ids(Filter{Status: "archived"}), b)
-	eq("bármilyen figyelmeztetés", ids(Filter{Warning: "any"}), c, a)
-	eq("adott figyelmeztetés", ids(Filter{Warning: "NO_GITHUB_REMOTE"}), a)
-	eq("FTS ékezet nélkül", ids(Filter{Query: "fuggveny"}), a)
+	eq("machine", ids(Filter{Device: "mac"}), c, a)
+	eq("status", ids(Filter{Status: "archived"}), b)
+	eq("any warning", ids(Filter{Warning: "any"}), c, a)
+	eq("a specific warning", ids(Filter{Warning: "NO_GITHUB_REMOTE"}), a)
+	eq("FTS without accents", ids(Filter{Query: "fuggveny"}), a)
 	eq("FTS prefix", ids(Filter{Query: "szerk"}), b)
 	eq("FTS projekt", ids(Filter{Query: "wanderer"}), a)
-	eq("FTS gép", ids(Filter{Query: "win"}), b)
-	eq("FTS operátor-injekció", ids(Filter{Query: `"NEAR( OR *) -`}))
-	eq("kombinált", ids(Filter{Device: "mac", Warning: "any", Query: "hang"}), c)
+	eq("FTS machine", ids(Filter{Query: "win"}), b)
+	eq("FTS operator injection", ids(Filter{Query: `"NEAR( OR *) -`}))
+	eq("combined", ids(Filter{Device: "mac", Warning: "any", Query: "hang"}), c)
 	eq("since", ids(Filter{Since: base.Add(150 * time.Second)}), c)
 
 	ps, err := s.Projects(ctx)
@@ -214,11 +214,11 @@ func TestListFilters(t *testing.T) {
 	l, err := s.ListHandoffs(ctx, Filter{Limit: 2})
 	must(t, err)
 	if len(l.Handoffs) != 2 || l.NextCursor == "" {
-		t.Fatalf("első oldal: %d, cursor %q", len(l.Handoffs), l.NextCursor)
+		t.Fatalf("first page: %d, cursor %q", len(l.Handoffs), l.NextCursor)
 	}
-	eq("második oldal", ids(Filter{Limit: 2, Cursor: l.NextCursor}), a)
+	eq("second page", ids(Filter{Limit: 2, Cursor: l.NextCursor}), a)
 	if _, err := s.ListHandoffs(ctx, Filter{Cursor: "szemét"}); err == nil {
-		t.Error("érvénytelen cursor")
+		t.Error("invalid cursor")
 	}
 }
 
@@ -248,10 +248,10 @@ func TestPreview(t *testing.T) {
 	f.Close()
 	os.Remove(filepath.Join(s.Blobs.dir, m.BundleSHA256))
 	if msgs, err := s.Preview(ctx, id); err != nil || len(msgs) != 1 {
-		t.Errorf("tárolt előnézet: %+v %v", msgs, err)
+		t.Errorf("stored preview: %+v %v", msgs, err)
 	}
 	if _, err := s.Preview(ctx, "nincs"); !errors.Is(err, ErrNotFound) {
-		t.Error("nem létező")
+		t.Error("nonexistent")
 	}
 }
 
@@ -262,7 +262,7 @@ func TestBlobs(t *testing.T) {
 	sha := hex.EncodeToString(sum[:])
 
 	if _, err := s.Blobs.Receive(bytes.NewReader(data), 5, sha); !errors.Is(err, ErrTooLarge) {
-		t.Errorf("mérethatár: %v", err)
+		t.Errorf("size limit: %v", err)
 	}
 	if _, err := s.Blobs.Receive(bytes.NewReader(data), 100, hex.EncodeToString(make([]byte, 32))); !errors.Is(err, ErrChecksum) {
 		t.Errorf("checksum: %v", err)
@@ -279,20 +279,20 @@ func TestBlobs(t *testing.T) {
 	got, _ := io.ReadAll(f)
 	f.Close()
 	if !bytes.Equal(got, data) {
-		t.Error("eltérő tartalom")
+		t.Error("different content")
 	}
 	if _, err := s.Blobs.Open("../claudeoff.db"); err == nil {
 		t.Error("path traversal")
 	}
 	entries, _ := os.ReadDir(filepath.Join(dir, "blobs"))
 	if len(entries) != 1 {
-		t.Errorf("ideiglenes fájlok maradtak: %d bejegyzés", len(entries))
+		t.Errorf("temporary files were left: %d entries", len(entries))
 	}
 }
 
 func TestListPerformance10k(t *testing.T) {
 	if os.Getenv("CLAUDEOFF_PERF") != "1" {
-		t.Skip("CLAUDEOFF_PERF=1 kell hozzá (~15 mp)")
+		t.Skip("requires CLAUDEOFF_PERF=1 (~15 s)")
 	}
 	s, _ := open(t)
 	dev, _, _ := s.AddDevice(ctx, "mac")
@@ -305,7 +305,7 @@ func TestListPerformance10k(t *testing.T) {
 		_, _, err := s.CreateHandoff(ctx, dev, meta(fmt.Sprintf("%08d-2222-4333-8444-555555555555", i), fmt.Sprintf("p%d", i%40), fmt.Sprintf("cím %d függvény", i), ws...))
 		must(t, err)
 	}
-	t.Logf("10 000 handoff beszúrása: %v", time.Since(start))
+	t.Logf("inserting 10,000 handoffs: %v", time.Since(start))
 	for _, f := range []Filter{{}, {Warning: "any"}, {Query: "fuggveny"}, {Project: "github.com/demo/p7"}} {
 		start = time.Now()
 		_, err := s.ListHandoffs(ctx, f)
@@ -313,7 +313,7 @@ func TestListPerformance10k(t *testing.T) {
 		d := time.Since(start)
 		t.Logf("lista %+v: %v", f, d)
 		if d > 200*time.Millisecond {
-			t.Errorf("lassú lista (%v) szűrővel %+v", d, f)
+			t.Errorf("slow list (%v) with filter %+v", d, f)
 		}
 	}
 }

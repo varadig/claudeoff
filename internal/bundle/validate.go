@@ -22,7 +22,7 @@ func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error
 	var info Info
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return info, fmt.Errorf("a csomag nem gzip: %w", err)
+		return info, fmt.Errorf("the bundle is not gzip: %w", err)
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
@@ -34,7 +34,7 @@ func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error
 			break
 		}
 		if err != nil {
-			return info, fmt.Errorf("hibás tar: %w", err)
+			return info, fmt.Errorf("invalid tar: %w", err)
 		}
 		kind, rel, err := classify(hdr.Name, sessionID)
 		if err != nil {
@@ -42,10 +42,10 @@ func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error
 		}
 		// The roots of session/, history/, patch/ and the <id>/ subdirectory may only be directories.
 		if kind != KindSessionJSONL && rel == "" && hdr.Typeflag != tar.TypeDir {
-			return info, fmt.Errorf("könyvtár helyén fájl: %q", hdr.Name)
+			return info, fmt.Errorf("file where a directory is expected: %q", hdr.Name)
 		}
 		if seen[hdr.Name] {
-			return info, fmt.Errorf("ismétlődő bejegyzés: %q", hdr.Name)
+			return info, fmt.Errorf("duplicate entry: %q", hdr.Name)
 		}
 		seen[hdr.Name] = true
 		switch hdr.Typeflag {
@@ -53,7 +53,7 @@ func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error
 			continue
 		case tar.TypeReg:
 		default:
-			return info, fmt.Errorf("nem megengedett bejegyzéstípus (%c): %q", hdr.Typeflag, hdr.Name)
+			return info, fmt.Errorf("disallowed entry type (%c): %q", hdr.Typeflag, hdr.Name)
 		}
 		if kind == KindSessionJSONL {
 			hasJSONL = true
@@ -63,15 +63,15 @@ func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error
 		info.Files++
 		n, err := io.Copy(io.Discard, io.LimitReader(tr, maxUncompressed-info.Uncompressed+1))
 		if err != nil {
-			return info, fmt.Errorf("hibás tar: %w", err)
+			return info, fmt.Errorf("invalid tar: %w", err)
 		}
 		info.Uncompressed += n
 		if info.Uncompressed > maxUncompressed {
-			return info, fmt.Errorf("a kibontott tartalom túl nagy (> %d bájt)", maxUncompressed)
+			return info, fmt.Errorf("the unpacked content is too large (> %d bytes)", maxUncompressed)
 		}
 	}
 	if !hasJSONL {
-		return info, fmt.Errorf("a csomagból hiányzik a session/%s.jsonl", sessionID)
+		return info, fmt.Errorf("the bundle is missing session/%s.jsonl", sessionID)
 	}
 	return info, nil
 }

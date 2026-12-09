@@ -46,12 +46,12 @@ func (s *Server) Handler(dashboard http.Handler) http.Handler {
 		writeJSON(w, http.StatusOK, deviceFrom(r.Context()))
 	}))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "ismeretlen API végpont")
+		writeError(w, http.StatusNotFound, "unknown API endpoint")
 	})
 	if dashboard == nil {
 		dashboard = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Write([]byte("claudeoff " + version.Version + " — a dashboard a 4. fázisban készül.\n"))
+			w.Write([]byte("claudeoff " + version.Version + " — dashboard not available.\n"))
 		})
 	}
 	mux.Handle("/", dashboard)
@@ -66,8 +66,8 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
-	s.log.Error("belső hiba", "path", r.URL.Path, "err", err)
-	writeError(w, http.StatusInternalServerError, "belső hiba")
+	s.log.Error("internal error", "path", r.URL.Path, "err", err)
+	writeError(w, http.StatusInternalServerError, "internal error")
 }
 
 type statusWriter struct {
@@ -88,7 +88,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		// Authentication happens in an inner handler; the device name comes back through this pointer.
 		var device string
 		next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), logNameKey, &device)))
-		s.log.Info("kérés", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+		s.log.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.status,
 			"ms", time.Since(start).Milliseconds(), "remote", r.RemoteAddr, "device", device)
 	})
 }

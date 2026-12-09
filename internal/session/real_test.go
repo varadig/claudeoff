@@ -10,7 +10,7 @@ import (
 // It prints no content, only counts and whether the encoding matches the directory name.
 func TestRealSessions(t *testing.T) {
 	if os.Getenv("CLAUDEOFF_REAL") != "1" {
-		t.Skip("CLAUDEOFF_REAL=1 kell hozzá")
+		t.Skip("requires CLAUDEOFF_REAL=1")
 	}
 	home, err := ClaudeHome()
 	if err != nil {
@@ -43,6 +43,6 @@ func TestRealSessions(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("sessionök: %d, hibás sorok: %d, cím nélkül: %d, kódolás egyezik: %d, eltér (átmásolt?): %d",
+	t.Logf("sessions: %d, bad lines: %d, untitled: %d, encoding matches: %d, differs (copied?): %d",
 		sessions, bad, noTitle, encMatch, encMismatch)
 }

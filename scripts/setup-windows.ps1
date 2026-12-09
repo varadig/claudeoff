@@ -31,18 +31,18 @@ function Fail($msg) { Write-Host "  ✗ $msg" -ForegroundColor Red; throw "claud
 $hostName = ([Uri]$Server).Host
 
 # --- 1. Name resolution -------------------------------------------------------
-Say "Névfeloldás: $hostName"
+Say "Name resolution: $hostName"
 $resolved = $null
 try { $resolved = [System.Net.Dns]::GetHostAddresses($hostName) | Select-Object -First 1 } catch { }
 if ($resolved) {
     Ok "$hostName → $resolved"
 } else {
-    Warn "A $hostName nem oldható fel (ez a gép nem a Pi DNS-ét / AdGuardot használja)."
-    if (-not $PiIP) { $PiIP = (Read-Host "  A szerver IP-címe a helyi hálózaton (pl. 192.168.1.10)").Trim() }
-    if ($PiIP -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { Fail "Érvénytelen IP-cím: $PiIP" }
-    $answer = Read-Host "  Felvegyem a hosts fájlba ($PiIP $hostName)? Rendszergazdai jóváhagyást kér. [i/N]"
-    if ($answer -notmatch '^(i|igen|y|yes)$') {
-        Fail "Enélkül a szerver nem érhető el. Állíts be DNS-bejegyzést a $hostName névre, vagy futtasd újra a scriptet."
+    Warn "$hostName does not resolve (this machine does not use the server's DNS)."
+    if (-not $PiIP) { $PiIP = (Read-Host "  IP address of the server on the local network (e.g. 192.168.1.10)").Trim() }
+    if ($PiIP -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { Fail "Invalid IP address: $PiIP" }
+    $answer = Read-Host "  Add $PiIP $hostName to the hosts file? This asks for administrator approval. [y/N]"
+    if ($answer -notmatch '^(y|yes)$') {
+        Fail "Without it the server is not reachable. Set up a DNS entry for $hostName, or run the script again."
     }
     $hosts = "$env:WINDIR\System32\drivers\etc\hosts"
     $line = "$PiIP`t$hostName`t# claudeoff"
@@ -50,21 +50,21 @@ if ($resolved) {
     $cmd = "Add-Content -LiteralPath '$hosts' -Value '$line' -Encoding ASCII; ipconfig /flushdns | Out-Null"
     Start-Process powershell -Verb RunAs -Wait -ArgumentList @("-NoProfile", "-Command", $cmd)
     try { $resolved = [System.Net.Dns]::GetHostAddresses($hostName) | Select-Object -First 1 } catch { }
-    if (-not $resolved) { Fail "A hosts-bejegyzés után sem oldható fel a $hostName." }
-    Ok "hosts-bejegyzés felvéve: $hostName → $resolved"
+    if (-not $resolved) { Fail "$hostName still does not resolve after the hosts entry." }
+    Ok "hosts entry added: $hostName → $resolved"
 }
 
 try {
     $health = Invoke-RestMethod -Uri "$Server/api/v1/health" -TimeoutSec 10
-    Ok "Szerver elérhető (verzió: $($health.version))"
+    Ok "Server reachable (version: $($health.version))"
 } catch {
-    Fail "A szerver nem válaszol ($Server): $($_.Exception.Message)"
+    Fail "The server does not respond ($Server): $($_.Exception.Message)"
 }
 
 # --- 2. Install claudeoff.exe -------------------------------------------------
-Say "claudeoff.exe telepítése"
+Say "Installing claudeoff.exe"
 if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {
-    Warn "Ez a gép $($env:PROCESSOR_ARCHITECTURE); a letölthető bináris windows/amd64 (ARM-on emulációval fut)."
+    Warn "This machine is $($env:PROCESSOR_ARCHITECTURE); the downloadable binary is windows/amd64 (runs under emulation on ARM)."
 }
 $binDir = Join-Path $env:LOCALAPPDATA "claudeoff\bin"
 $exe = Join-Path $binDir "claudeoff.exe"
@@ -80,46 +80,46 @@ $parts = @()
 if ($userPath) { $parts = $userPath -split ';' | Where-Object { $_ -ne "" } }
 if ($parts -notcontains $binDir) {
     [Environment]::SetEnvironmentVariable("Path", (($parts + $binDir) -join ';'), "User")
-    Ok "A PATH-hoz adva (új terminálban lesz érvényes): $binDir"
+    Ok "Added to the PATH (takes effect in a new terminal): $binDir"
 } else {
-    Ok "Már a PATH-on van."
+    Ok "Already on the PATH."
 }
 $env:Path = "$env:Path;$binDir"
 
 # --- 3. Login -----------------------------------------------------------------
-Say "Belépés a szerverre"
+Say "Logging in to the server"
 $cfg = Join-Path $env:APPDATA "claudeoff\config.toml"
 $needLogin = $true
 if (-not $Token -and (Test-Path $cfg)) {
     $who = & $exe list --limit 1 2>&1
     if ($LASTEXITCODE -eq 0) {
-        Ok "Már be vagy lépve (konfig: $cfg). Új token: -Token <token>"
+        Ok "Already logged in (config: $cfg). New token: -Token <token>"
         $needLogin = $false
     } else {
-        Warn "A meglévő konfig nem működik: $who"
+        Warn "The existing config does not work: $who"
     }
 }
 if ($needLogin) {
     if (-not $Token) {
-        Write-Host "  A géphez tartozó token kell. A Pi-n így kapsz egyet:"
-        Write-Host "    sudo -u claudeoff claudeoffd device add <gépnév> --config /etc/claudeoff/server.toml" -ForegroundColor DarkGray
+        Write-Host "  A token for this machine is needed. Get one on the server:"
+        Write-Host "    sudo -u claudeoff claudeoffd device add <machine-name> --config /etc/claudeoff/server.toml" -ForegroundColor DarkGray
         $Token = Read-Host "  Token"
     }
-    if (-not $Token) { Fail "Token nélkül nem lehet belépni." }
+    if (-not $Token) { Fail "Cannot log in without a token." }
     & $exe login $Server $Token.Trim()
-    if ($LASTEXITCODE -ne 0) { Fail "A belépés nem sikerült." }
+    if ($LASTEXITCODE -ne 0) { Fail "Login failed." }
 }
 
 # --- 4. Checks ----------------------------------------------------------------
-Say "Környezet"
+Say "Environment"
 if (Get-Command git -ErrorAction SilentlyContinue) { Ok "git: $((git --version) -replace 'git version ','')" }
-else { Warn "Nincs git a PATH-on: a projekteket klónozni kell (https://git-scm.com/download/win)." }
+else { Warn "git is not on the PATH: projects have to be cloned (https://git-scm.com/download/win)." }
 if (Get-Command claude -ErrorAction SilentlyContinue) { Ok "claude: $(claude --version)" }
-else { Warn "Nincs claude a PATH-on: telepítsd a Claude Code-ot, különben a resume nem indul el." }
+else { Warn "claude is not on the PATH: install Claude Code, otherwise resume cannot start." }
 
-Say "Átvehető munkák"
+Say "Handoffs you can pick up"
 & $exe list
 Write-Host ""
-Write-Host "Kész. Egy munka átvétele: nyiss ÚJ terminált, lépj a projekt mappájába, és futtasd:" -ForegroundColor Green
+Write-Host "Done. To pick up a handoff: open a NEW terminal, go to the project directory and run:" -ForegroundColor Green
 Write-Host "    claudeoff resume" -ForegroundColor White
-Write-Host "Ha a projekt máshol van: claudeoff pull <id> --into <mappa> --resume"
+Write-Host "If the project is elsewhere: claudeoff pull <id> --into <dir> --resume"

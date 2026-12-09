@@ -43,7 +43,7 @@ func ValidDeviceName(n string) bool {
 // AddDevice registers a new device; the raw token is returned only here, the server stores only its hash.
 func (s *Store) AddDevice(ctx context.Context, name string) (protocol.Device, string, error) {
 	if !ValidDeviceName(name) {
-		return protocol.Device{}, "", fmt.Errorf("érvénytelen gépnév: %q (betű, szám, -, _, . — max. 64)", name)
+		return protocol.Device{}, "", fmt.Errorf("invalid machine name: %q (letters, digits, -, _, . — max 64)", name)
 	}
 	token, err := NewToken()
 	if err != nil {
@@ -54,7 +54,7 @@ func (s *Store) AddDevice(ctx context.Context, name string) (protocol.Device, st
 		name, HashToken(token), ms(now))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return protocol.Device{}, "", fmt.Errorf("már van aktív %q nevű gép (előbb: device revoke %s)", name, name)
+			return protocol.Device{}, "", fmt.Errorf("an active machine named %q already exists (first: device revoke %s)", name, name)
 		}
 		return protocol.Device{}, "", err
 	}
@@ -85,7 +85,7 @@ func (s *Store) RevokeDevice(ctx context.Context, name string) error {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return fmt.Errorf("nincs aktív %q nevű gép: %w", name, ErrNotFound)
+		return fmt.Errorf("no active machine named %q: %w", name, ErrNotFound)
 	}
 	return nil
 }

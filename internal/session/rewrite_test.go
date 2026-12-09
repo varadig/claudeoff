@@ -19,15 +19,15 @@ func TestPathMapperMap(t *testing.T) {
 		ok      bool
 	}{
 		{"mac → mac", []string{"/Users/a/Develop/W"}, "/Users/b/Dev/W", false, "/Users/a/Develop/W", "/Users/b/Dev/W", true},
-		{"mac alkönyvtár", []string{"/Users/a/Develop/W"}, "/Users/b/Dev/W", false, "/Users/a/Develop/W/src/x.go", "/Users/b/Dev/W/src/x.go", true},
-		{"szegmenshatár", []string{"/Users/a/W"}, "/t", false, "/Users/a/Wanderer", "/Users/a/Wanderer", false},
-		{"más projekt marad", []string{"/Users/a/W"}, "/t", false, "/Users/a/Other/x", "/Users/a/Other/x", false},
+		{"mac subdirectory", []string{"/Users/a/Develop/W"}, "/Users/b/Dev/W", false, "/Users/a/Develop/W/src/x.go", "/Users/b/Dev/W/src/x.go", true},
+		{"segment boundary", []string{"/Users/a/W"}, "/t", false, "/Users/a/Wanderer", "/Users/a/Wanderer", false},
+		{"another project stays", []string{"/Users/a/W"}, "/t", false, "/Users/a/Other/x", "/Users/a/Other/x", false},
 		{"mac → windows", []string{"/Users/a/Develop/W"}, `C:\Users\varad\Develop\W`, true, "/Users/a/Develop/W/ios/build", `C:\Users\varad\Develop\W\ios\build`, true},
 		{"windows → mac", []string{`C:\Users\varad\Develop\Amber`}, "/Users/b/Develop/Amber", false, `C:\Users\varad\Develop\Amber\source`, "/Users/b/Develop/Amber/source", true},
-		{"windows kis/nagybetű", []string{`C:\Users\varad\Develop\BlockBuster`}, "/x/BB", false, `c:\users\varad\develop\blockbuster\export\html5`, "/x/BB/export/html5", true},
-		{"windows szóköz, ékezet", []string{`C:\Users\Gábor\Saját mappa\p.v2`}, "/Users/g/p.v2", false, `C:\Users\Gábor\Saját mappa\p.v2\a b\c.txt`, "/Users/g/p.v2/a b/c.txt", true},
-		{"leghosszabb gyökér nyer", []string{"/a", "/a/b"}, "/t", false, "/a/b/c", "/t/c", true},
-		{"záró perjel a gyökérben", []string{"/a/b/"}, "/t/", false, "/a/b", "/t", true},
+		{"windows case-insensitive", []string{`C:\Users\varad\Develop\BlockBuster`}, "/x/BB", false, `c:\users\varad\develop\blockbuster\export\html5`, "/x/BB/export/html5", true},
+		{"windows space, accent", []string{`C:\Users\Gábor\Saját mappa\p.v2`}, "/Users/g/p.v2", false, `C:\Users\Gábor\Saját mappa\p.v2\a b\c.txt`, "/Users/g/p.v2/a b/c.txt", true},
+		{"the longest root wins", []string{"/a", "/a/b"}, "/t", false, "/a/b/c", "/t/c", true},
+		{"trailing slash in the root", []string{"/a/b/"}, "/t/", false, "/a/b", "/t", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestRewriteLinesGolden(t *testing.T) {
 	inLines := strings.SplitAfter(string(in), "\n")
 	outLines := strings.SplitAfter(out.String(), "\n")
 	if len(inLines) != len(outLines) {
-		t.Fatalf("sorok száma eltér: %d vs %d", len(inLines), len(outLines))
+		t.Fatalf("number of lines differs: %d vs %d", len(inLines), len(outLines))
 	}
 	changedLines := 0
 	for i := range inLines {
@@ -73,22 +73,22 @@ func TestRewriteLinesGolden(t *testing.T) {
 		)
 		want := r.Replace(a)
 		if b != want {
-			t.Errorf("%d. sor váratlanul változott:\n in:  %s\n out: %s", i+1, a, b)
+			t.Errorf("line %d changed unexpectedly:\n in:  %s\n out: %s", i+1, a, b)
 		}
 		var v any
 		if json.Unmarshal([]byte(strings.TrimSpace(b)), &v) != nil {
-			t.Errorf("%d. sor érvénytelen JSON lett", i+1)
+			t.Errorf("line %d became invalid JSON", i+1)
 		}
 	}
 	// Every line with cwd + file-history-snapshot + relocated is rewritten; the tool_use file_path is NOT.
 	if n != changedLines || n != 11 {
-		t.Errorf("átírt sorok: n=%d, eltérő sorok=%d, want 11", n, changedLines)
+		t.Errorf("rewritten lines: n=%d, differing lines=%d, want 11", n, changedLines)
 	}
 	if !strings.Contains(out.String(), `"file_path":"/Users/demo/Develop/sample/add.go"`) {
-		t.Error("a tool_use input nem írható át")
+		t.Error("the tool_use input must not be rewritten")
 	}
 	if !strings.Contains(out.String(), "ez nem JSON {\n") || !strings.HasSuffix(out.String(), `"relocatedCwd":"C:\\Users\\varad\\Develop\\sample"}`) {
-		t.Error("hibás sor vagy sorvége nélküli utolsó sor elromlott")
+		t.Error("a bad line or a last line without a terminator got broken")
 	}
 }
 

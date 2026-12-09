@@ -14,7 +14,7 @@ import (
 )
 
 // ErrNotFound: the requested record does not exist.
-var ErrNotFound = errors.New("nem található")
+var ErrNotFound = errors.New("not found")
 
 // Store is the database and the blob store.
 type Store struct {
@@ -43,7 +43,7 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 	s := &Store{db: db, Blobs: blobs, now: time.Now}
 	if err := s.migrate(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("migráció: %w", err)
+		return nil, fmt.Errorf("migration: %w", err)
 	}
 	return s, nil
 }

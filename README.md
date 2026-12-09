@@ -84,8 +84,6 @@ and the warnings, with full-text search and filters.
 | `SESSION_ACTIVE` | The session was still running when it was pushed. |
 | `VERSION_MISMATCH` | Claude Code versions differ between the two machines. |
 
-The CLI and the dashboard show their messages in Hungarian.
-
 ## Development
 
 Requires Go 1.26+.

@@ -45,18 +45,18 @@ func (d *Dashboard) listDownloads() []Download {
 func (d *Dashboard) download(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if d.downloads == "" || !downloadRe.MatchString(name) {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen letöltés.")
+		d.fail(w, r, http.StatusNotFound, "No such download.")
 		return
 	}
 	f, err := os.Open(filepath.Join(d.downloads, name))
 	if err != nil {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen letöltés.")
+		d.fail(w, r, http.StatusNotFound, "No such download.")
 		return
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
-		d.fail(w, r, http.StatusNotFound, "Nincs ilyen letöltés.")
+		d.fail(w, r, http.StatusNotFound, "No such download.")
 		return
 	}
 	if strings.HasSuffix(name, ".ps1") {

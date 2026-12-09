@@ -13,7 +13,7 @@ import (
 func gitEnv(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git nincs telepítve")
+		t.Skip("git is not installed")
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -70,7 +70,7 @@ func TestCollectEmptyRepo(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(dir, "új.txt"), "x")
 	if i := collect(t, dir); i.DirtyCount != 1 {
-		t.Errorf("untracked fájl: DirtyCount=%d", i.DirtyCount)
+		t.Errorf("untracked file: DirtyCount=%d", i.DirtyCount)
 	}
 }
 
@@ -92,7 +92,7 @@ func TestCollectWithUpstream(t *testing.T) {
 		t.Fatalf("tiszta, pusholt: %+v", i)
 	}
 	if i.Root == "" || i.ProjectKey == "" {
-		t.Errorf("Root/ProjectKey üres: %+v", i)
+		t.Errorf("Root/ProjectKey empty: %+v", i)
 	}
 
 	// With the remote set to GitHub, the tracking data stays local (no network call).

@@ -12,17 +12,17 @@ import (
 	"github.com/varadig/claudeoff/internal/version"
 )
 
-const usage = `claudeoff — Claude Code sessionök átadása gépek között (helyi hálózat)
+const usage = `claudeoff — hand Claude Code sessions between machines (local network)
 
-Parancsok:
-  login <szerver-url> <token>      konfig mentése, kapcsolat teszt (pl. http://cod.lan)
+Commands:
+  login <server-url> <token>      save the config, test the connection (e.g. http://cod.lan)
   push [--session ID|--latest] [--dir MAPPA] [--note "..."] [--with-history] [--yes]
-                                   a session feltöltése (alap: az aktuális mappa legutóbbi sessionje)
-  list [--project .|KULCS] [--device NÉV] [--status waiting] [-q SZÖVEG] [--json]
-  pull [ID|--latest] [--project .|KULCS] [--into MAPPA] [--resume] [--force]
-                                   handoff letöltése és elhelyezése (útvonal-átírással)
-  resume [--into MAPPA] [--force]  = pull --latest --project . --resume
-  map <projekt-kulcs> <mappa>      a projekt helyi mappájának megjegyzése
+                                   upload a session (default: the latest session of the current directory)
+  list [--project .|KEY] [--device NAME] [--status waiting] [-q TEXT] [--json]
+  pull [ID|--latest] [--project .|KEY] [--into DIR] [--resume] [--force]
+                                   download and install a handoff (with path rewriting)
+  resume [--into DIR] [--force]  = pull --latest --project . --resume
+  map <project-key> <dir>      remember where a project lives on this machine
   version
 
 Hamarosan: status, doctor.
@@ -56,7 +56,7 @@ func Main(args []string, ui *UI) int {
 	case "help", "-h", "--help":
 		ui.Printf("%s", usage)
 	default:
-		fmt.Fprintf(ui.Err, "ismeretlen parancs: %s\n\n%s", cmd, usage)
+		fmt.Fprintf(ui.Err, "unknown command: %s\n\n%s", cmd, usage)
 		return 2
 	}
 	switch {
@@ -65,14 +65,14 @@ func Main(args []string, ui *UI) int {
 	case errors.Is(err, flag.ErrHelp):
 		return 0
 	case errors.Is(err, errAborted):
-		fmt.Fprintln(ui.Err, "Megszakítva.")
+		fmt.Fprintln(ui.Err, "Aborted.")
 		return 1
 	}
-	fmt.Fprintln(ui.Err, "hiba:", err)
+	fmt.Fprintln(ui.Err, "error:", err)
 	return 1
 }
 
-var errAborted = errors.New("megszakítva")
+var errAborted = errors.New("aborted")
 
 // connect loads the config and returns an API client.
 func connect() (client.Config, *client.API, error) {

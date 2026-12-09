@@ -98,7 +98,7 @@ func testMeta(b []byte) protocol.HandoffMeta {
 		SessionID: sid, Cwd: "/Users/demo/Develop/Wanderer", OS: "darwin", Arch: "amd64",
 		Title: "Összeadó <script>alert(1)</script>", FirstPrompt: "Írj egy függvényt",
 		Git:          gitinfo.Info{IsRepo: true, ProjectKey: "github.com/demo/wanderer", IsGitHub: true, Branch: "main", DirtyCount: 2},
-		Warnings:     []warning.Warning{{Code: warning.DirtyTree, Message: "2 commitolatlan változás", Hint: "commitold"}},
+		Warnings:     []warning.Warning{{Code: warning.DirtyTree, Message: "2 uncommitted changes", Hint: "commit them"}},
 		BundleSHA256: shaHex(b), BundleSize: int64(len(b)),
 	}
 }
@@ -144,7 +144,7 @@ func decode[T any](t *testing.T, w *httptest.ResponseRecorder) T {
 func TestLANFilter(t *testing.T) {
 	e := newEnv(t)
 	cases := map[string]int{
-		"192.168.1.50:1":        200,
+		"192.168.1.50:1":         200,
 		"10.1.2.3:1":             200,
 		"172.20.0.5:1":           200,
 		"127.0.0.1:1":            200,
@@ -157,7 +157,7 @@ func TestLANFilter(t *testing.T) {
 		"[::ffff:8.8.8.8]:1":     403,
 		"[2001:4860::8888]:1":    403,
 		"[::ffff:192.168.1.1]:1": 200,
-		"szemét":                 403,
+		"garbage":                403,
 	}
 	for remote, want := range cases {
 		if w := e.do("GET", "/api/v1/health", nil, "", remote, false); w.Code != want {
@@ -176,7 +176,7 @@ func TestLANFilter(t *testing.T) {
 	}
 	// The dashboard placeholder is filtered too.
 	if w := e.do("GET", "/", nil, "", "8.8.8.8:1", false); w.Code != 403 {
-		t.Errorf("dashboard publikus IP-ről: %d", w.Code)
+		t.Errorf("dashboard from a public IP: %d", w.Code)
 	}
 }
 
@@ -198,7 +198,7 @@ func TestCheckListen(t *testing.T) {
 func TestAuth(t *testing.T) {
 	e := newEnv(t)
 	if w := e.do("GET", "/api/v1/health", nil, "", "192.168.1.2:1", false); w.Code != 200 {
-		t.Errorf("health token nélkül: %d", w.Code)
+		t.Errorf("health without a token: %d", w.Code)
 	}
 	endpoints := [][2]string{
 		{"GET", "/api/v1/handoffs"}, {"POST", "/api/v1/handoffs"}, {"GET", "/api/v1/devices"}, {"GET", "/api/v1/whoami"},
@@ -207,7 +207,7 @@ func TestAuth(t *testing.T) {
 	}
 	for _, ep := range endpoints {
 		if w := e.do(ep[0], ep[1], nil, "", "192.168.1.2:1", false); w.Code != 401 {
-			t.Errorf("%s %s token nélkül: %d", ep[0], ep[1], w.Code)
+			t.Errorf("%s %s without a token: %d", ep[0], ep[1], w.Code)
 		}
 	}
 	good := e.token
@@ -217,7 +217,7 @@ func TestAuth(t *testing.T) {
 	}
 	e.token = good
 	if w := e.lan("GET", "/api/v1/devices", nil, ""); w.Code != 200 {
-		t.Errorf("jó token: %d", w.Code)
+		t.Errorf("good token: %d", w.Code)
 	}
 	if err := e.st.RevokeDevice(context.Background(), "mac"); err != nil {
 		t.Fatal(err)
@@ -226,7 +226,7 @@ func TestAuth(t *testing.T) {
 		t.Errorf("visszavont token: %d", w.Code)
 	}
 	if strings.Contains(e.logs.String(), good) {
-		t.Error("a token bekerült a logba")
+		t.Error("the token ended up in the log")
 	}
 }
 
@@ -248,15 +248,15 @@ func TestPushListPickupFlow(t *testing.T) {
 		t.Fatalf("list: %d %+v", w.Code, l)
 	}
 	if !strings.Contains(e.logs.String(), `"device":"mac"`) {
-		t.Error("a logban nincs gépnév")
+		t.Error("the log has no machine name")
 	}
 	if strings.Contains(e.logs.String(), "fuggveny") {
-		t.Error("a keresőszöveg bekerült a logba")
+		t.Error("the search text ended up in the log")
 	}
 
 	w = e.lan("GET", "/api/v1/handoffs/"+cr.ID+"/bundle", nil, "")
 	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), b) || w.Header().Get(protocol.HeaderSHA256) != shaHex(b) {
-		t.Fatalf("bundle letöltés: %d, sha %q", w.Code, w.Header().Get(protocol.HeaderSHA256))
+		t.Fatalf("bundle download: %d, sha %q", w.Code, w.Header().Get(protocol.HeaderSHA256))
 	}
 
 	w = e.lan("POST", "/api/v1/handoffs/"+cr.ID+"/pickup", strings.NewReader(`{"target_cwd":"C:\\Users\\varad\\Develop\\Wanderer"}`), "application/json")
@@ -264,11 +264,11 @@ func TestPushListPickupFlow(t *testing.T) {
 		t.Fatalf("pickup: %d %s", w.Code, w.Body)
 	}
 	if w := e.lan("POST", "/api/v1/handoffs/"+cr.ID+"/pickup", strings.NewReader(`{}`), "application/json"); w.Code != 400 {
-		t.Errorf("pickup target_cwd nélkül: %d", w.Code)
+		t.Errorf("pickup without target_cwd: %d", w.Code)
 	}
 	h := decode[protocol.Handoff](t, e.lan("GET", "/api/v1/handoffs/"+cr.ID, nil, ""))
 	if h.Status != protocol.StatusPicked || len(h.Pickups) != 1 || h.Title != "Összeadó <script>alert(1)</script>" || h.Git.DirtyCount != 2 {
-		t.Fatalf("részletek: %+v", h)
+		t.Fatalf("details: %+v", h)
 	}
 
 	// Another push from the same session: the old one becomes superseded.
@@ -282,7 +282,7 @@ func TestPushListPickupFlow(t *testing.T) {
 	}
 	l = decode[protocol.HandoffList](t, e.lan("GET", "/api/v1/handoffs?status=archived", nil, ""))
 	if len(l.Handoffs) != 1 || l.Handoffs[0].ID != cr2.ID {
-		t.Errorf("archivált szűrő: %+v", l)
+		t.Errorf("archived filter: %+v", l)
 	}
 
 	if me := decode[protocol.Device](t, e.lan("GET", "/api/v1/whoami", nil, "")); me.Name != "mac" {
@@ -290,7 +290,7 @@ func TestPushListPickupFlow(t *testing.T) {
 	}
 	devs := e.lan("GET", "/api/v1/devices", nil, "")
 	if devs.Code != 200 || strings.Contains(devs.Body.String(), "token") || strings.Contains(devs.Body.String(), store.HashToken(e.token)) {
-		t.Errorf("devices válasz tokent tartalmaz: %s", devs.Body)
+		t.Errorf("devices response contains a token: %s", devs.Body)
 	}
 }
 
@@ -300,7 +300,7 @@ func TestPushRejects(t *testing.T) {
 	good := testMeta(b)
 
 	badSHA := good
-	badSHA.BundleSHA256 = shaHex([]byte("más"))
+	badSHA.BundleSHA256 = shaHex([]byte("other"))
 	badID := good
 	badID.SessionID = "../../etc"
 	badSize := good
@@ -328,11 +328,11 @@ func TestPushRejects(t *testing.T) {
 		data []byte
 		want int
 	}{
-		{"sérült sha", badSHA, b, 400},
+		{"corrupt sha", badSHA, b, 400},
 		{"rossz session id", badID, b, 400},
-		{"rossz méret", badSize, b, 400},
+		{"wrong size", badSize, b, 400},
 		{"zip-slip", slipMeta, slip.Bytes(), 400},
-		{"túl nagy", bigMeta, big, 413},
+		{"too large", bigMeta, big, 413},
 		{"nem tar.gz", func() protocol.HandoffMeta {
 			m := good
 			m.BundleSHA256, m.BundleSize = shaHex([]byte("xx")), 2
@@ -348,14 +348,14 @@ func TestPushRejects(t *testing.T) {
 	}
 	body, ct := multipartBody(t, good, b, true)
 	if w := e.lan("POST", "/api/v1/handoffs", body, ct); w.Code != 400 {
-		t.Errorf("fordított részsorrend: %d", w.Code)
+		t.Errorf("reversed part order: %d", w.Code)
 	}
 	if w := e.lan("POST", "/api/v1/handoffs", strings.NewReader("{}"), "application/json"); w.Code != 400 {
 		t.Errorf("nem multipart: %d", w.Code)
 	}
 	l := decode[protocol.HandoffList](t, e.lan("GET", "/api/v1/handoffs", nil, ""))
 	if len(l.Handoffs) != 0 {
-		t.Errorf("elutasított feltöltésből nem lehet handoff: %d", len(l.Handoffs))
+		t.Errorf("a rejected upload must not produce a handoff: %d", len(l.Handoffs))
 	}
 }
 
@@ -371,12 +371,12 @@ func TestIDValidationAndBadQueries(t *testing.T) {
 			t.Errorf("%s: %d", p, w.Code)
 		}
 	}
-	for _, q := range []string{"status=xyz", "warning=bad-code", "limit=-1", "since=tegnap", "cursor=szemét"} {
+	for _, q := range []string{"status=xyz", "warning=bad-code", "limit=-1", "since=yesterday", "cursor=garbage"} {
 		if w := e.lan("GET", "/api/v1/handoffs?"+q, nil, ""); w.Code != 400 {
 			t.Errorf("%s: %d", q, w.Code)
 		}
 	}
 	if w := e.lan("GET", "/api/v1/nincs", nil, ""); w.Code != 404 {
-		t.Errorf("ismeretlen végpont: %d", w.Code)
+		t.Errorf("unknown endpoint: %d", w.Code)
 	}
 }
