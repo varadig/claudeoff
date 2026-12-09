@@ -1,0 +1,91 @@
+package bundle
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/varadig/claudeoff/internal/session"
+)
+
+// makeExtracted egy valódi csomagot ír és bont ki, ahogy a pull teszi.
+func makeExtracted(t *testing.T, content string) Extracted {
+	t.Helper()
+	src := t.TempDir()
+	mustWrite(t, filepath.Join(src, sid+".jsonl"), content)
+	mustWrite(t, filepath.Join(src, sid, "subagents", "agent-1.jsonl"), `{"cwd":"/Users/a/proj/sub"}`+"\n")
+	hist := filepath.Join(t.TempDir(), sid)
+	mustWrite(t, filepath.Join(hist, "h@v1"), "rewind")
+	var buf bytes.Buffer
+	f := session.File{ID: sid, JSONL: filepath.Join(src, sid+".jsonl"), AuxDir: filepath.Join(src, sid)}
+	if err := Write(&buf, f, Options{HistoryDir: hist}); err != nil {
+		t.Fatal(err)
+	}
+	ex, err := Extract(bytes.NewReader(buf.Bytes()), sid, t.TempDir(), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ex
+}
+
+func TestInstall(t *testing.T) {
+	home := t.TempDir()
+	pdir := filepath.Join(home, "projects", session.EncodeCwd(`C:\Users\varad\proj`))
+	opt := InstallOptions{ClaudeHome: home, ProjectDir: pdir, SessionID: sid, Now: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
+		Mapper: session.NewPathMapper([]string{"/Users/a/proj"}, `C:\Users\varad\proj`, true)}
+	content := `{"type":"user","cwd":"/Users/a/proj","x":"/Users/a/proj"}` + "\n"
+	want := `{"type":"user","cwd":"C:\\Users\\varad\\proj","x":"/Users/a/proj"}` + "\n"
+
+	res, err := Install(makeExtracted(t, content), opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(res.JSONL); string(b) != want || res.RewrittenLines != 1 {
+		t.Fatalf("elhelyezett jsonl: %q (%d sor)", b, res.RewrittenLines)
+	}
+	if b, _ := os.ReadFile(filepath.Join(pdir, sid, "subagents", "agent-1.jsonl")); !strings.Contains(string(b), `C:\\Users\\varad\\proj\\sub`) {
+		t.Errorf("subagent jsonl nincs átírva: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, "file-history", sid, "h@v1")); string(b) != "rewind" || res.HistoryFiles != 1 {
+		t.Errorf("rewind: %q", b)
+	}
+
+	// Ugyanaz még egyszer: nincs változás, nincs mentés.
+	res, err = Install(makeExtracted(t, content), opt)
+	if err != nil || !res.Unchanged || len(res.Backups) != 0 {
+		t.Fatalf("azonos: %+v %v", res, err)
+	}
+
+	// Helyben továbbfolytatott (eltérő) session: --force nélkül megáll és nem ír semmit.
+	local := want + `{"type":"user","cwd":"C:\\Users\\varad\\proj","helyi":true}` + "\n"
+	os.WriteFile(res.JSONL, []byte(local), 0o600)
+	if _, err := Install(makeExtracted(t, content), opt); !errors.Is(err, ErrConflict) {
+		t.Fatalf("ütközés: %v", err)
+	}
+	if b, _ := os.ReadFile(res.JSONL); string(b) != local {
+		t.Fatal("ütközéskor a helyi session megváltozott")
+	}
+
+	// --force: .bak mentés után felülír; a mentés tartalma a helyi változat.
+	opt.Force = true
+	res, err = Install(makeExtracted(t, content), opt)
+	if err != nil || len(res.Backups) != 2 {
+		t.Fatalf("force: %+v %v", res, err)
+	}
+	if b, _ := os.ReadFile(res.Backups[0]); string(b) != local {
+		t.Errorf("a .bak nem a helyi változat: %q", b)
+	}
+	if b, _ := os.ReadFile(res.JSONL); string(b) != want {
+		t.Errorf("force után: %q", b)
+	}
+	// A rewind-adatot soha nem írjuk felül.
+	os.WriteFile(filepath.Join(home, "file-history", sid, "h@v1"), []byte("helyi"), 0o600)
+	Install(makeExtracted(t, content), opt)
+	if b, _ := os.ReadFile(filepath.Join(home, "file-history", sid, "h@v1")); string(b) != "helyi" {
+		t.Error("a meglévő rewind-fájl felülíródott")
+	}
+}

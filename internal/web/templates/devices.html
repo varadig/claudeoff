@@ -1,6 +1,15 @@
 {{define "content"}}
 <h1>Gépek</h1>
-<p class="muted">Új gép felvétele a Pi-n: <code>sudo -u claudeoff claudeoffd device add &lt;név&gt; --config /etc/claudeoff/server.toml</code></p>
+<section class="panel">
+  <h2>Új gép hozzáadása</h2>
+  <ol class="steps">
+    <li>A Pi-n: <code>sudo -u claudeoff claudeoffd device add &lt;név&gt; --config /etc/claudeoff/server.toml</code> — kiírja a tokent.</li>
+    <li>Töltsd le a CLI-t a géphez{{if not .Downloads}} (a letöltések a következő deploy után jelennek meg){{end}}:
+      {{if .Downloads}}<ul class="plain downloads">{{range .Downloads}}<li><a href="/download/{{.Name}}">{{.Name}}</a> <span class="muted">{{osLabel .OS}} · {{.Arch}} · {{bytes .Size}}</span></li>{{end}}</ul>{{end}}
+    </li>
+    <li>A gépen: <code>claudeoff login http://{{.Host}} &lt;token&gt;</code></li>
+  </ol>
+</section>
 <ul class="cards">
 {{range .Devices}}
   <li class="card{{if .RevokedAt}} revoked{{end}}">

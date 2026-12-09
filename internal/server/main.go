@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -109,7 +110,7 @@ func serve(args []string, stderr io.Writer) error {
 	defer st.Close()
 
 	srv := api.New(st, log, api.Options{MaxUploadBytes: c.MaxUploadMB << 20, MaxUnpackedSize: c.MaxUnpackedMB << 20})
-	dash, err := web.New(st, log)
+	dash, err := web.New(st, log, filepath.Join(c.DataDir, "downloads"))
 	if err != nil {
 		return err
 	}

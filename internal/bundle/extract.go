@@ -1,0 +1,109 @@
+package bundle
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Extracted a kibontott csomag részei egy ideiglenes (staging) mappában.
+type Extracted struct {
+	Root       string // staging gyökér
+	JSONL      string // <Root>/session/<id>.jsonl
+	AuxDir     string // <Root>/session/<id>, "" ha nincs
+	HistoryDir string // <Root>/history/<id>, "" ha nincs
+	PatchDir   string // <Root>/patch, "" ha nincs
+}
+
+// Extract a staging mappába bontja a csomagot. Minden bejegyzést a classify ellenőriz
+// (zip-slip védelem), és a végső útvonalnak is a staging alatt kell lennie.
+func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Extracted, error) {
+	ex := Extracted{Root: staging}
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return ex, fmt.Errorf("a csomag nem gzip: %w", err)
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	var total int64
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return ex, fmt.Errorf("hibás tar: %w", err)
+		}
+		kind, _, err := classify(hdr.Name, sessionID)
+		if err != nil {
+			return ex, err
+		}
+		dst := filepath.Join(staging, filepath.FromSlash(strings.TrimSuffix(hdr.Name, "/")))
+		if rel, err := filepath.Rel(staging, dst); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return ex, fmt.Errorf("a bejegyzés a célmappán kívülre mutat: %q", hdr.Name)
+		}
+		switch hdr.Typeflag {
+		case tar.TypeDir:
+			if err := os.MkdirAll(dst, 0o700); err != nil {
+				return ex, err
+			}
+		case tar.TypeReg:
+			if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+				return ex, err
+			}
+			f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+			if err != nil {
+				return ex, err
+			}
+			n, err := io.Copy(f, io.LimitReader(tr, maxUncompressed-total+1))
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+			if err != nil {
+				return ex, err
+			}
+			total += n
+			if total > maxUncompressed {
+				return ex, fmt.Errorf("a kibontott tartalom túl nagy (> %d bájt)", maxUncompressed)
+			}
+			if !hdr.ModTime.IsZero() {
+				os.Chtimes(dst, hdr.ModTime, hdr.ModTime)
+			}
+		default:
+			return ex, fmt.Errorf("nem megengedett bejegyzéstípus: %q", hdr.Name)
+		}
+		switch kind {
+		case KindSessionJSONL:
+			ex.JSONL = dst
+		case KindSessionAux:
+			ex.AuxDir = filepath.Join(staging, "session", sessionID)
+		case KindHistory:
+			ex.HistoryDir = filepath.Join(staging, "history", sessionID)
+		case KindPatch:
+			ex.PatchDir = filepath.Join(staging, "patch")
+		}
+	}
+	if ex.JSONL == "" {
+		return ex, fmt.Errorf("a csomagból hiányzik a session/%s.jsonl", sessionID)
+	}
+	if !isDir(ex.AuxDir) {
+		ex.AuxDir = ""
+	}
+	if !isDir(ex.HistoryDir) {
+		ex.HistoryDir = ""
+	}
+	return ex, nil
+}
+
+func isDir(p string) bool {
+	if p == "" {
+		return false
+	}
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
+}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -86,6 +87,7 @@ func TestCollectWithUpstream(t *testing.T) {
 	runGit(t, work, "push", "-q", "-u", "origin", "main")
 
 	i := collect(t, work)
+	firstCommit := i.Commit
 	if i.Upstream != "origin/main" || i.Ahead != 0 || i.Behind != 0 || i.Dirty() || i.IsGitHub || len(i.Commit) != 40 {
 		t.Fatalf("tiszta, pusholt: %+v", i)
 	}
@@ -109,6 +111,15 @@ func TestCollectWithUpstream(t *testing.T) {
 	}
 	if i.DirtyCount != 2 { // átnevezés + untracked
 		t.Errorf("DirtyCount=%d, want 2", i.DirtyCount)
+	}
+
+	first := firstCommit
+	head := collect(t, work).Commit
+	if !HasCommit(context.Background(), work, head) || HasCommit(context.Background(), work, strings.Repeat("a", 40)) || HasCommit(context.Background(), work, "--help") {
+		t.Error("HasCommit")
+	}
+	if !IsAncestor(context.Background(), work, first, head) || IsAncestor(context.Background(), work, head, first) {
+		t.Error("IsAncestor")
 	}
 
 	runGit(t, work, "checkout", "-q", "--detach")

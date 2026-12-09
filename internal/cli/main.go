@@ -19,9 +19,13 @@ Parancsok:
   push [--session ID|--latest] [--dir MAPPA] [--note "..."] [--with-history] [--yes]
                                    a session feltöltése (alap: az aktuális mappa legutóbbi sessionje)
   list [--project .|KULCS] [--device NÉV] [--status waiting] [-q SZÖVEG] [--json]
+  pull [ID|--latest] [--project .|KULCS] [--into MAPPA] [--resume] [--force]
+                                   handoff letöltése és elhelyezése (útvonal-átírással)
+  resume [--into MAPPA] [--force]  = pull --latest --project . --resume
+  map <projekt-kulcs> <mappa>      a projekt helyi mappájának megjegyzése
   version
 
-Hamarosan: pull, resume, status, doctor, map.
+Hamarosan: status, doctor.
 `
 
 // Main a CLI belépési pontja; a visszatérési érték az exit kód.
@@ -41,6 +45,12 @@ func Main(args []string, ui *UI) int {
 		err = cmdPush(ctx, ui, rest)
 	case "list", "ls":
 		err = cmdList(ctx, ui, rest)
+	case "pull":
+		err = cmdPull(ctx, ui, rest)
+	case "resume":
+		err = cmdResume(ctx, ui, rest)
+	case "map":
+		err = cmdMap(ui, rest)
 	case "version", "--version":
 		ui.Printf("claudeoff %s\n", version.Version)
 	case "help", "-h", "--help":

@@ -26,8 +26,20 @@ echo "==> fordítás: linux/$goarch${goarm:+ v$goarm} ($version)"
   -ldflags "-s -w -X github.com/varadig/claudeoff/internal/version.Version=$version" \
   -o "$out/claudeoffd" ./cmd/claudeoffd)
 
+# A CLI binárisai a dashboardról tölthetők le (Gépek oldal).
+mkdir -p "$out/downloads"
+for t in windows/amd64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
+  os=${t%/*}; a=${t#*/}; ext=; [ "$os" = windows ] && ext=.exe
+  echo "==> CLI: $os/$a"
+  (cd "$ROOT" && CGO_ENABLED=0 GOOS=$os GOARCH=$a "$GO" build -trimpath \
+    -ldflags "-s -w -X github.com/varadig/claudeoff/internal/version.Version=$version" \
+    -o "$out/downloads/claudeoff-$os-$a$ext" ./cmd/claudeoff)
+done
+
 echo "==> feltöltés: $TARGET"
 scp -q "$out/claudeoffd" "$ROOT/deploy/claudeoffd.service" "$ROOT/deploy/server.toml" "$TARGET:/tmp/"
+ssh "$TARGET" 'rm -rf /tmp/claudeoff-downloads && mkdir -m 0700 /tmp/claudeoff-downloads'
+scp -q "$out"/downloads/* "$TARGET:/tmp/claudeoff-downloads/"
 
 ssh "$TARGET" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -37,7 +49,9 @@ install -d -m 0755 /etc/claudeoff
 [ -f /etc/claudeoff/server.toml ] || install -m 0644 /tmp/server.toml /etc/claudeoff/server.toml
 install -m 0755 /tmp/claudeoffd /usr/local/bin/claudeoffd
 install -m 0644 /tmp/claudeoffd.service /etc/systemd/system/claudeoffd.service
-rm -f /tmp/claudeoffd /tmp/server.toml /tmp/claudeoffd.service
+install -d -o claudeoff -g claudeoff -m 0755 /mnt/media/claudeoff/downloads
+install -o claudeoff -g claudeoff -m 0644 /tmp/claudeoff-downloads/* /mnt/media/claudeoff/downloads/
+rm -rf /tmp/claudeoffd /tmp/server.toml /tmp/claudeoffd.service /tmp/claudeoff-downloads
 systemctl daemon-reload
 systemctl enable --quiet claudeoffd
 systemctl restart claudeoffd

@@ -20,14 +20,15 @@ var assets embed.FS
 
 // Dashboard a webes felület.
 type Dashboard struct {
-	store *store.Store
-	log   *slog.Logger
-	tmpl  map[string]*template.Template
+	store     *store.Store
+	log       *slog.Logger
+	tmpl      map[string]*template.Template
+	downloads string // a CLI binárisok mappája (a deploy script tölti fel); "" = nincs
 }
 
 // New összeállítja a dashboardot.
-func New(st *store.Store, log *slog.Logger) (*Dashboard, error) {
-	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}}
+func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error) {
+	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}, downloads: downloads}
 	for _, page := range []string{"list", "detail", "projects", "devices", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
@@ -48,6 +49,7 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("POST /h/{id}/archive", d.archive)
 	mux.HandleFunc("GET /projects", d.projects)
 	mux.HandleFunc("GET /devices", d.devices)
+	mux.HandleFunc("GET /download/{name}", d.download)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, http.StatusNotFound, "Nincs ilyen oldal.")
 	})

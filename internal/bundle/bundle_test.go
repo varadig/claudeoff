@@ -39,6 +39,20 @@ func TestWriteValidateRoundTrip(t *testing.T) {
 	if info.Files != 5 || !info.HasHistory || !info.HasPatch {
 		t.Errorf("info = %+v (a symlinknek ki kell maradnia)", info)
 	}
+	stg := t.TempDir()
+	ex, err := Extract(bytes.NewReader(buf.Bytes()), sid, stg, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(ex.JSONL); string(b) != "{\"type\":\"user\"}\n" {
+		t.Errorf("kibontott jsonl: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ex.AuxDir, "subagents", "agent-1.jsonl")); string(b) != "{}\n" {
+		t.Errorf("aux: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ex.HistoryDir, "abc@v1")); string(b) != "old" || ex.PatchDir == "" {
+		t.Errorf("history/patch: %q %+v", b, ex)
+	}
 	if _, err := Validate(bytes.NewReader(buf.Bytes()), "22222222-2222-4333-8444-555555555555", 1<<20); err == nil {
 		t.Error("más session id-re hibát várunk")
 	}
@@ -66,8 +80,20 @@ func TestValidateRejectsMalicious(t *testing.T) {
 	}
 	for name, hdrs := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Validate(bytes.NewReader(makeTar(t, hdrs)), sid, 1<<20); err == nil {
-				t.Error("hibát várunk")
+			data := makeTar(t, hdrs)
+			if _, err := Validate(bytes.NewReader(data), sid, 1<<20); err == nil {
+				t.Error("Validate: hibát várunk")
+			}
+			// Az Extract maga is véd (nem csak a Validate), és semmit nem ír a staging mappán kívülre.
+			parent := t.TempDir()
+			stg := filepath.Join(parent, "stg")
+			os.Mkdir(stg, 0o700)
+			if _, err := Extract(bytes.NewReader(data), sid, stg, 1<<20); err == nil && name != "ismétlődő" && name != "gyökér fájlként" && name != "aux fájlként" {
+				t.Error("Extract: hibát várunk")
+			}
+			entries, _ := os.ReadDir(parent)
+			if len(entries) != 1 {
+				t.Errorf("a staging mappán kívül fájl keletkezett: %v", entries)
 			}
 		})
 	}

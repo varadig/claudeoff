@@ -143,5 +143,6 @@ func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
-	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Gépek", "Nav": "devices", "Devices": ds})
+	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Gépek", "Nav": "devices", "Devices": ds,
+		"Downloads": d.listDownloads(), "Host": r.Host})
 }

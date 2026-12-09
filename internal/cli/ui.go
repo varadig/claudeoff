@@ -25,7 +25,7 @@ type UI struct {
 func NewStdUI() *UI {
 	return &UI{
 		In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
-		Color:       isTerminal(os.Stdout) && os.Getenv("NO_COLOR") == "",
+		Color:       isTerminal(os.Stdout) && os.Getenv("NO_COLOR") == "" && enableANSI(os.Stdout),
 		Interactive: isTerminal(os.Stdin),
 	}
 }

@@ -64,7 +64,10 @@ func setup(t *testing.T) (http.Handler, *store.Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := New(st, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	dl := t.TempDir()
+	os.WriteFile(filepath.Join(dl, "claudeoff-windows-amd64.exe"), []byte("MZ"), 0o644)
+	os.WriteFile(filepath.Join(dl, "titok.txt"), []byte("titok"), 0o644)
+	d, err := New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), dl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,6 +121,17 @@ func TestNotFoundAndTraversal(t *testing.T) {
 		} else if strings.Contains(w.Body.String(), "package web") {
 			t.Errorf("%s: forrásfájl szivárgott", path)
 		}
+	}
+	if w := get(h, "/download/claudeoff-windows-amd64.exe"); w.Code != 200 || w.Body.String() != "MZ" {
+		t.Errorf("letöltés: %d", w.Code)
+	}
+	for _, p := range []string{"/download/titok.txt", "/download/..%2Ftitok.txt", "/download/claudeoff-windows-amd64.exe%2F..%2F..%2Ftitok.txt"} {
+		if w := get(h, p); w.Code == 200 || strings.Contains(w.Body.String(), "titok") && !strings.Contains(w.Body.String(), "<html") {
+			t.Errorf("%s: nem szabad kiszolgálni (%d)", p, w.Code)
+		}
+	}
+	if !strings.Contains(get(h, "/devices").Body.String(), "claudeoff-windows-amd64.exe") || strings.Contains(get(h, "/devices").Body.String(), "titok.txt") {
+		t.Error("a Gépek oldal letöltés-listája")
 	}
 	if w := get(h, "/static/style.css"); w.Code != 200 || !strings.Contains(w.Body.String(), "--bg") {
 		t.Errorf("static: %d", w.Code)
