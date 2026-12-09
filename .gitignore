@@ -5,3 +5,7 @@
 *.db-shm
 .DS_Store
 /bin/
+
+# Private notes live in a separate private repo cloned here (see doc/README.md)
+/doc/
+/CLAUDE.md

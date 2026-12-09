@@ -22,7 +22,7 @@ type Config struct {
 }
 
 // ConfigPath: %APPDATA%\claudeoff\config.toml on Windows, otherwise $XDG_CONFIG_HOME or
-// ~/.config/claudeoff/config.toml (on macOS too, per the spec).
+// ~/.config/claudeoff/config.toml (on macOS too, like most CLI tools).
 func ConfigPath() (string, error) {
 	if p := os.Getenv("CLAUDEOFF_CONFIG"); p != "" {
 		return p, nil

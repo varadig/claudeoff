@@ -1,10 +1,10 @@
-# /etc/claudeoff/server.toml — claudeoffd configuration (on the Pi)
-# Listens on all interfaces: Caddy (cod.lan) proxies from loopback, and the CLI can also reach it
-# directly. The server rejects every non-local-network source with 403.
+# /etc/claudeoff/server.toml — claudeoffd configuration
+# Listens on all interfaces: a reverse proxy (e.g. Caddy) can reach it on loopback, and the CLI can
+# also connect directly. The server rejects every non-local-network source with 403.
 listen = ":7777"
 
-# On the USB disk, because the eMMC is small (see docs/decisions.md).
-data_dir = "/mnt/media/claudeoff"
+# deploy-pi.sh sets this from CLAUDEOFF_DATA_DIR on the first install.
+data_dir = "/var/lib/claudeoff"
 
 retention_days = 90
 max_upload_mb = 512

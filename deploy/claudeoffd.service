@@ -3,7 +3,6 @@ Description=claudeoff — Claude Code session handoff szerver (csak LAN)
 Documentation=https://github.com/varadig/claudeoff
 After=network-online.target
 Wants=network-online.target
-RequiresMountsFor=/mnt/media
 
 [Service]
 Type=simple
@@ -16,7 +15,8 @@ RestartSec=5
 # Hardening
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=/mnt/media/claudeoff
+# "-": ignored if missing (a drop-in may point the data directory elsewhere)
+ReadWritePaths=-/var/lib/claudeoff
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

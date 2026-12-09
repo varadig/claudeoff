@@ -16,7 +16,7 @@
 param(
     [string]$Token = "",
     [string]$Server = "http://cod.lan",
-    [string]$PiIP = "192.168.1.110"
+    [string]$PiIP = ""   # only needed if the server name does not resolve (a hosts entry is offered)
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,9 +38,11 @@ if ($resolved) {
     Ok "$hostName → $resolved"
 } else {
     Warn "A $hostName nem oldható fel (ez a gép nem a Pi DNS-ét / AdGuardot használja)."
+    if (-not $PiIP) { $PiIP = (Read-Host "  A szerver IP-címe a helyi hálózaton (pl. 192.168.1.10)").Trim() }
+    if ($PiIP -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { Fail "Érvénytelen IP-cím: $PiIP" }
     $answer = Read-Host "  Felvegyem a hosts fájlba ($PiIP $hostName)? Rendszergazdai jóváhagyást kér. [i/N]"
     if ($answer -notmatch '^(i|igen|y|yes)$') {
-        Fail "Enélkül a szerver nem érhető el. Állítsd a DNS-t a Pi-re ($PiIP), vagy futtasd újra a scriptet."
+        Fail "Enélkül a szerver nem érhető el. Állíts be DNS-bejegyzést a $hostName névre, vagy futtasd újra a scriptet."
     }
     $hosts = "$env:WINDIR\System32\drivers\etc\hosts"
     $line = "$PiIP`t$hostName`t# claudeoff"

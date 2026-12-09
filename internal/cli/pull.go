@@ -293,7 +293,7 @@ func selectHandoff(ctx context.Context, ui *UI, api *client.API, o pullOpts) (pr
 	return api.Get(ctx, live[n-1].ID)
 }
 
-// resolveTarget follows spec 4.3/2: --into > [paths] map > the current repo if it is the same
+// resolveTarget picks the target directory: --into > [paths] map > the current repo if it is the same
 // project > the source machine's directory if it is the same project here > ask.
 func resolveTarget(ctx context.Context, ui *UI, cfg client.Config, h protocol.Handoff, o pullOpts, wd string, wdGit gitinfo.Info) (string, error) {
 	check := func(p string) (string, error) {

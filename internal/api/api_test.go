@@ -183,7 +183,7 @@ func TestLANFilter(t *testing.T) {
 func TestCheckListen(t *testing.T) {
 	for addr, ok := range map[string]bool{
 		":7777": true, "0.0.0.0:7777": true, "[::]:7777": true, "127.0.0.1:7777": true,
-		"192.168.1.110:7777": true, "localhost:7777": true, "[fd00::1]:7777": true,
+		"192.168.1.10:7777": true, "localhost:7777": true, "[fd00::1]:7777": true,
 		"8.8.8.8:7777": false, "[2001:db8::1]:7777": false, "example.com:7777": false, "7777": false,
 	} {
 		if err := CheckListen(addr); (err == nil) != ok {

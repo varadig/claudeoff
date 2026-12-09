@@ -26,7 +26,7 @@ type Warning struct {
 	Hint    string `json:"hint"`
 }
 
-// Blocking is true for the ones where push asks for confirmation (spec 4.2/4).
+// Blocking is true for the ones where push asks for confirmation.
 func (w Warning) Blocking() bool {
 	switch w.Code {
 	case NoGit, NoGitHubRemote, DirtyTree, Unpushed:

@@ -19,9 +19,9 @@ func TestLoadConfig(t *testing.T) {
 		t.Error("hiányzó explicit konfig: hiba kell")
 	}
 	p := filepath.Join(dir, "server.toml")
-	os.WriteFile(p, []byte("listen = \"192.168.1.110:7777\"\ndata_dir = \"/mnt/media/claudeoff\"\nmax_upload_mb = 300\n"), 0o600)
+	os.WriteFile(p, []byte("listen = \"192.168.1.10:7777\"\ndata_dir = \"/srv/claudeoff\"\nmax_upload_mb = 300\n"), 0o600)
 	c, err = LoadConfig(p, true)
-	if err != nil || c.Listen != "192.168.1.110:7777" || c.DataDir != "/mnt/media/claudeoff" || c.MaxUploadMB != 300 || c.RetentionDays != 90 {
+	if err != nil || c.Listen != "192.168.1.10:7777" || c.DataDir != "/srv/claudeoff" || c.MaxUploadMB != 300 || c.RetentionDays != 90 {
 		t.Errorf("betöltés: %+v %v", c, err)
 	}
 	os.WriteFile(p, []byte("listn = \":1\"\n"), 0o600)

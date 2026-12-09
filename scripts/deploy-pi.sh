@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Install / update claudeoffd on the Pi.
-# Usage: scripts/deploy-pi.sh [ssh-target]   (default: root@192.168.1.110)
+# Install / update claudeoffd on a Linux server (e.g. a Raspberry/Banana Pi).
+# Usage: [CLAUDEOFF_DATA_DIR=/path] scripts/deploy-pi.sh <ssh-target>   (e.g. root@192.168.1.10)
+# CLAUDEOFF_DATA_DIR defaults to /var/lib/claudeoff; a different directory (e.g. on a USB disk)
+# gets a systemd drop-in that allows writing there and waits for its mount.
 # Idempotent: the first run creates the user, the directories, the config and the unit;
 # later runs only replace the binary (an existing config is never overwritten).
 set -euo pipefail
 
-TARGET="${1:-root@192.168.1.110}"
+TARGET="${1:-}"
+[ -n "$TARGET" ] || { echo "usage: [CLAUDEOFF_DATA_DIR=/path] $0 <ssh-target>" >&2; exit 2; }
+DATA_DIR="${CLAUDEOFF_DATA_DIR:-/var/lib/claudeoff}"
+case "$DATA_DIR" in /*) ;; *) echo "CLAUDEOFF_DATA_DIR must be an absolute path" >&2; exit 2 ;; esac
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GO="${GO:-go}"
 command -v "$GO" >/dev/null || GO="$HOME/sdk/go/bin/go"
@@ -46,23 +51,33 @@ scp -q "$out/claudeoffd" "$ROOT/deploy/claudeoffd.service" "$ROOT/deploy/server.
 ssh "$TARGET" 'rm -rf /tmp/claudeoff-downloads && mkdir -m 0700 /tmp/claudeoff-downloads'
 scp -q "$out"/downloads/* "$TARGET:/tmp/claudeoff-downloads/"
 
-ssh "$TARGET" 'bash -s' <<'REMOTE'
+ssh "$TARGET" "DATA_DIR='$DATA_DIR' bash -s" <<'REMOTE'
 set -euo pipefail
 id claudeoff >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin claudeoff
-install -d -o claudeoff -g claudeoff -m 0700 /mnt/media/claudeoff
+install -d -o claudeoff -g claudeoff -m 0700 "$DATA_DIR"
 install -d -m 0755 /etc/claudeoff
-[ -f /etc/claudeoff/server.toml ] || install -m 0644 /tmp/server.toml /etc/claudeoff/server.toml
+if [ ! -f /etc/claudeoff/server.toml ]; then
+  sed "s|^data_dir = .*|data_dir = \"$DATA_DIR\"|" /tmp/server.toml > /etc/claudeoff/server.toml
+  chmod 0644 /etc/claudeoff/server.toml
+fi
 install -m 0755 /tmp/claudeoffd /usr/local/bin/claudeoffd
 install -m 0644 /tmp/claudeoffd.service /etc/systemd/system/claudeoffd.service
-install -d -o claudeoff -g claudeoff -m 0755 /mnt/media/claudeoff/downloads
-install -o claudeoff -g claudeoff -m 0644 /tmp/claudeoff-downloads/* /mnt/media/claudeoff/downloads/
+dropin=/etc/systemd/system/claudeoffd.service.d/data-dir.conf
+if [ "$DATA_DIR" != /var/lib/claudeoff ]; then
+  install -d -m 0755 "$(dirname "$dropin")"
+  # The empty ReadWritePaths= resets the list inherited from the main unit.
+  printf '[Unit]\nRequiresMountsFor=%s\n\n[Service]\nReadWritePaths=\nReadWritePaths=%s\n' "$DATA_DIR" "$DATA_DIR" > "$dropin"
+else
+  rm -f "$dropin"
+fi
+install -d -o claudeoff -g claudeoff -m 0755 "$DATA_DIR/downloads"
+install -o claudeoff -g claudeoff -m 0644 /tmp/claudeoff-downloads/* "$DATA_DIR/downloads/"
 rm -rf /tmp/claudeoffd /tmp/server.toml /tmp/claudeoffd.service /tmp/claudeoff-downloads
 systemctl daemon-reload
 systemctl enable --quiet claudeoffd
 systemctl restart claudeoffd
 sleep 1
+sleep 2
 systemctl is-active claudeoffd
+curl -fsS --max-time 5 http://127.0.0.1:7777/api/v1/health && echo
 REMOTE
-
-echo "==> ellenőrzés"
-curl -fsS --max-time 5 http://cod.lan/api/v1/health && echo

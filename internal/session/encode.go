@@ -12,7 +12,7 @@ const maxEncodedLen = 200
 
 // EncodeCwd produces Claude Code's project directory name from an absolute path.
 //
-// The rule is recorded in docs/session-format.md (confirmed by experiment, 2.1.329): every
+// The rule was confirmed experimentally against Claude Code 2.1.329: every
 // non-[A-Za-z0-9] UTF-16 code unit becomes '-'; above 200 characters, the first 200 characters + '-' +
 // the absolute value of the original path's JS-style hashCode in base36. Per UTF-16
 // unit because Claude Code runs on JavaScript, where strings are indexed that way.

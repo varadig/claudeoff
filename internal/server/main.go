@@ -65,7 +65,7 @@ func loadFlags(name string, args []string) (Config, *flag.FlagSet, error) {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	cfgPath := fs.String("config", "", "konfigfájl (alap: "+DefaultConfigPath+", ha létezik)")
 	data := fs.String("data", "", "data könyvtár")
-	listen := fs.String("listen", "", "listen cím, pl. 192.168.1.110:7777")
+	listen := fs.String("listen", "", "listen cím, pl. 192.168.1.10:7777")
 	if err := fs.Parse(args); err != nil {
 		return Config{}, fs, err
 	}

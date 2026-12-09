@@ -30,14 +30,14 @@ uncommitted changes or unpushed commits are shown as warnings in the CLI and on 
 ## Install the server (Banana Pi / any Linux box)
 
 ```bash
-scripts/deploy-pi.sh root@<pi-address>
+scripts/deploy-pi.sh root@<server-address>
 ```
 
-The script cross-compiles for the Pi's architecture (`uname -m`), creates a `claudeoff` system user and
-`/mnt/media/claudeoff` (data), installs a hardened systemd unit and `/etc/claudeoff/server.toml` (only on
-first run), uploads the CLI binaries for download, and restarts the service. See
-[deploy/](deploy/) for the unit, the config and the Caddy reverse-proxy snippet used for the
-`cod.lan` / `claudeoffdash.lan` / `handoff.lan` names.
+The script cross-compiles for the server's architecture (`uname -m`), creates a `claudeoff` system user and
+the data directory (`/var/lib/claudeoff`, or `CLAUDEOFF_DATA_DIR=/path` e.g. for a USB disk), installs a
+hardened systemd unit and `/etc/claudeoff/server.toml` (only on first run), uploads the CLI binaries for
+download, and restarts the service. See [deploy/](deploy/) for the unit, the config and an example Caddy
+reverse-proxy block that serves the dashboard under a LAN name such as `cod.lan`.
 
 ## Add a machine
 
@@ -97,9 +97,3 @@ make lint    # go vet + staticcheck (if installed)
 make dist    # all target platforms into dist/
 go run ./cmd/claudeoffd --data ./tmp/data --listen 127.0.0.1:7777
 ```
-
-- Rules for contributors (and Claude): [CLAUDE.md](CLAUDE.md)
-- Requirements: [specification.md](specification.md)
-- Review checklist and log: [review.md](review.md)
-- Claude Code session format notes: [docs/session-format.md](docs/session-format.md)
-- Decision log: [docs/decisions.md](docs/decisions.md)
