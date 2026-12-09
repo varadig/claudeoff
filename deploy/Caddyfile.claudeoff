@@ -1,0 +1,8 @@
+# claudeoff dashboard + API a Pi meglévő Caddy-jában (/etc/caddy/Caddyfile, a "# start page:" blokk elé).
+# A proxy mögött a claudeoffd minden kérést 127.0.0.1-ről lát, ezért a LAN-szűrés itt történik.
+# A nevek feloldása: AdGuard Home → Filters → DNS rewrites (claudeoffdash.lan, cod.lan → 192.168.1.110).
+http://claudeoffdash.lan, http://cod.lan {
+	@outside not remote_ip private_ranges
+	respond @outside 403
+	reverse_proxy 127.0.0.1:7777
+}
