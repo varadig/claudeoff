@@ -146,3 +146,8 @@ func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
 	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Machines", "Nav": "devices", "Devices": ds,
 		"Downloads": d.listDownloads(), "Host": r.Host})
 }
+
+// howto is the static explanation page; the server address in the examples is the one the browser used.
+func (d *Dashboard) howto(w http.ResponseWriter, r *http.Request) {
+	d.render(w, "howto", http.StatusOK, map[string]any{"Title": "How it works", "Nav": "howto", "Host": r.Host})
+}

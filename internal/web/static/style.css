@@ -113,3 +113,29 @@ details summary { cursor: pointer; color: var(--muted); font-size: 0.9em; margin
   .top { gap: 10px; padding: 10px 12px; }
   main { padding: 14px 10px 40px; }
 }
+
+/* How-to page */
+.lead { font-size: 1.05rem; color: var(--text); max-width: 70ch; margin: 0 0 16px; }
+.flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: stretch; }
+.flow-step { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.flow-step p { margin: 4px 0 0; color: var(--muted); }
+.flow-n { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%;
+  background: var(--accent); color: #0b0d12; font-weight: 700; font-size: .8rem; margin-right: 8px; }
+.flow-arrow { align-self: center; color: var(--muted); font-size: 1.4rem; }
+.panel.important { border-left: 3px solid var(--warn); }
+.panel p { margin: 6px 0; }
+.defs { grid-template-columns: max-content 1fr; }
+.defs dt { color: var(--text); font-weight: 600; }
+.cmdlist { margin-top: 6px; }
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.table th { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+details.panel summary { cursor: pointer; font-weight: 600; color: var(--text); margin: 0; }
+details.panel[open] summary { margin-bottom: 10px; }
+@media (max-width: 760px) {
+  .flow { grid-template-columns: 1fr; }
+  .flow-arrow { transform: rotate(90deg); justify-self: center; }
+  .defs { grid-template-columns: 1fr; }
+  .defs dd { margin-bottom: 8px; }
+}

@@ -11,7 +11,7 @@ import (
 
 func cmdLogin(ctx context.Context, ui *UI, args []string) error {
 	if len(args) != 2 {
-		return errors.New("usage: claudeoff login <server-url> <token>   (e.g. http://cod.lan)")
+		return errors.New("usage: claudeoff login <server-url> <token>   (e.g. http://coff.lan)")
 	}
 	server, token := strings.TrimRight(args[0], "/"), strings.TrimSpace(args[1])
 	if !strings.Contains(server, "://") {

@@ -37,7 +37,7 @@ The script cross-compiles for the server's architecture (`uname -m`), creates a 
 the data directory (`/var/lib/claudeoff`, or `CLAUDEOFF_DATA_DIR=/path` e.g. for a USB disk), installs a
 hardened systemd unit and `/etc/claudeoff/server.toml` (only on first run), uploads the CLI binaries for
 download, and restarts the service. See [deploy/](deploy/) for the unit, the config and an example Caddy
-reverse-proxy block that serves the dashboard under a LAN name such as `cod.lan`.
+reverse-proxy block that serves the dashboard under a LAN name such as `coff.lan`.
 
 ## Add a machine
 
@@ -47,16 +47,16 @@ reverse-proxy block that serves the dashboard under a LAN name such as `cod.lan`
    ```
 2. **Windows:** in PowerShell (not as administrator):
    ```powershell
-   & ([scriptblock]::Create((irm http://cod.lan/download/setup-windows.ps1))) -Token <token>
+   & ([scriptblock]::Create((irm http://coff.lan/download/setup-windows.ps1))) -Token <token>
    ```
    or from a clone of this repo: `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 -Token <token>`.
    [The script](scripts/setup-windows.ps1) installs `claudeoff.exe` into `%LOCALAPPDATA%\claudeoff\bin`
-   and adds it to the user PATH, offers a hosts entry if `cod.lan` does not resolve, logs in and lists the
+   and adds it to the user PATH, offers a hosts entry if `coff.lan` does not resolve, logs in and lists the
    handoffs you can pick up.
-3. **macOS / Linux:** download the binary from the dashboard's *Devices* page (`http://cod.lan/devices`),
+3. **macOS / Linux:** download the binary from the dashboard's *Devices* page (`http://coff.lan/devices`),
    put it on your PATH, then:
    ```bash
-   claudeoff login http://cod.lan <token>
+   claudeoff login http://coff.lan <token>
    ```
 
 ## Daily use
@@ -69,7 +69,7 @@ claudeoff pull <id> --resume        # take over a specific handoff (id or 4+ cha
 claudeoff map <project-key> <dir>   # remember where a project lives on this machine
 ```
 
-The dashboard (`http://cod.lan`) shows every handoff: source machine, project, branch@commit, when it
+The dashboard (`http://coff.lan`) shows every handoff: source machine, project, branch@commit, when it
 arrived and **how old the session state is**, status (waiting / picked up by … / superseded / archived)
 and the warnings, with full-text search and filters.
 

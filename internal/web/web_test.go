@@ -84,7 +84,7 @@ func get(h http.Handler, path string) *httptest.ResponseRecorder {
 func TestPagesRenderAndEscape(t *testing.T) {
 	h, _, id := setup(t)
 	for _, path := range []string{"/", "/?q=cim&warning=any&since=7d", "/?warning=NO_GITHUB_REMOTE&device=mac-intel",
-		"/h/" + id, "/projects", "/devices"} {
+		"/h/" + id, "/projects", "/devices", "/howto"} {
 		w := get(h, path)
 		body := w.Body.String()
 		if w.Code != 200 {
@@ -108,6 +108,15 @@ func TestPagesRenderAndEscape(t *testing.T) {
 		if !strings.Contains(det, want) {
 			t.Errorf("missing from the details: %q", want)
 		}
+	}
+	howto := get(h, "/howto").Body.String()
+	for _, want := range []string{"How it works", "claudeoff push", "claudeoff resume", "Uncommitted changes", "How to"} {
+		if !strings.Contains(howto, want) {
+			t.Errorf("missing from the how-to page: %q", want)
+		}
+	}
+	if !strings.Contains(howto, "http://example.com") {
+		t.Error("the how-to examples must use the address the browser used")
 	}
 	if !strings.Contains(get(h, "/?q=nincstalalat").Body.String(), "No handoffs match the filters.") {
 		t.Error("empty result message")

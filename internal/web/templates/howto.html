@@ -1,0 +1,129 @@
+{{define "content"}}
+<h1>How it works</h1>
+<p class="lead">claudeoff lets you stop a Claude Code conversation on one computer and continue it on another one,
+<b>exactly where you left off</b> &mdash; same conversation, same context. Everything stays inside your home network.</p>
+
+<section class="panel">
+  <h2>The idea in three steps</h2>
+  <div class="flow">
+    <div class="flow-step">
+      <span class="flow-n">1</span>
+      <b>Push</b>
+      <p>On the computer you are leaving, <code>claudeoff push</code> uploads the conversation.</p>
+    </div>
+    <div class="flow-arrow" aria-hidden="true">&rarr;</div>
+    <div class="flow-step">
+      <span class="flow-n">2</span>
+      <b>Store</b>
+      <p>This server keeps it safely and shows it on this dashboard.</p>
+    </div>
+    <div class="flow-arrow" aria-hidden="true">&rarr;</div>
+    <div class="flow-step">
+      <span class="flow-n">3</span>
+      <b>Resume</b>
+      <p>On the other computer, <code>claudeoff resume</code> downloads it and reopens Claude Code right there.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel important">
+  <h2>What travels &mdash; and what does not</h2>
+  <p><b>The conversation travels.</b> Claude remembers what you discussed, what it read and what it decided.</p>
+  <p><b>Your code does not.</b> Code is moved by git. So before you switch computers, commit and push your work to GitHub, and
+  on the other computer make sure the project is cloned and up to date. claudeoff checks this for you and shows
+  <a href="#warnings">warnings</a> when the code would not follow the conversation.</p>
+</section>
+
+<section class="panel">
+  <h2>Everyday use</h2>
+  <ol class="steps">
+    <li><b>Finish up on the first computer.</b> Commit and push your code. Leave Claude Code (<code>/exit</code>), so the saved conversation is complete.</li>
+    <li><b>Upload.</b> In the project folder run <code>claudeoff push</code>. It tells you about any warnings and asks before uploading.</li>
+    <li><b>Switch computers.</b> Open a terminal in the same project (clone it first if needed, and <code>git pull</code>).</li>
+    <li><b>Continue.</b> Run <code>claudeoff resume</code>. It picks up the latest handoff of this project and starts Claude Code with the conversation loaded.</li>
+  </ol>
+  <p class="muted">Other handy commands:</p>
+  <ul class="plain cmdlist">
+    <li><code>claudeoff list</code> &mdash; what is waiting on the server (add <code>-q text</code> to search).</li>
+    <li><code>claudeoff pull &lt;id&gt; --resume</code> &mdash; continue a specific handoff instead of the latest one (the first 4+ characters of its id are enough).</li>
+    <li><code>claudeoff pull &lt;id&gt; --into &lt;folder&gt;</code> &mdash; the project lives in a different folder on this computer.</li>
+    <li><code>claudeoff map &lt;project-key&gt; &lt;folder&gt;</code> &mdash; remember where a project lives, so you never have to say it again.</li>
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>Reading this dashboard</h2>
+  <dl class="defs">
+    <dt>State as of</dt><dd>When the conversation last changed. This is what matters: how fresh the work you are about to continue is.</dd>
+    <dt>Arrived</dt><dd>When the handoff was uploaded.</dd>
+    <dt>waiting</dt><dd>Uploaded, nobody has taken it over yet.</dd>
+    <dt>picked up</dt><dd>Another computer already took it over (the machine and time are shown).</dd>
+    <dt>superseded</dt><dd>A newer handoff of the same conversation arrived, so this one is outdated.</dd>
+    <dt>archived</dt><dd>You put it away with the Archive button. It is kept but out of the way.</dd>
+    <dt>Context</dt><dd>How much the conversation &ldquo;carries&rdquo; (in tokens). Above ~150k, the first reply on the new computer is slower and costs more.
+      If you do not need the whole history, run <code>/compact</code> in Claude Code before pushing.</dd>
+  </dl>
+</section>
+
+<section class="panel" id="warnings">
+  <h2>Warnings &mdash; what they mean and what to do</h2>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Warning</th><th>Meaning</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge bad">No git repo</span></td><td>The project folder is not a git repository, so the code cannot reach the other computer.</td><td>Create a repository and push it to GitHub, or copy the files yourself.</td></tr>
+      <tr><td><span class="badge bad">No GitHub repo</span></td><td>There is git, but no GitHub remote (<code>origin</code>).</td><td>Create a GitHub repository and push to it.</td></tr>
+      <tr><td><span class="badge warn">Uncommitted changes</span></td><td>You have changes that are not committed. They stay on this computer.</td><td>Commit and push before switching.</td></tr>
+      <tr><td><span class="badge warn">Unpushed work</span></td><td>Commits exist only here (or the branch was never pushed).</td><td>Run <code>git push</code>.</td></tr>
+      <tr><td><span class="badge warn">Uploaded while running</span></td><td>Claude Code was still running, so the upload may miss the last few messages.</td><td>Leave Claude Code with <code>/exit</code>, then push again.</td></tr>
+      <tr><td><span class="badge warn">Claude version differs</span></td><td>The two computers have different Claude Code versions.</td><td>Usually fine. If resuming fails, update Claude Code on both.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Warnings never block you. The CLI asks &ldquo;Upload anyway?&rdquo; (or use <code>--yes</code> to skip the question).</p>
+</section>
+
+<section class="panel">
+  <h2>Safety</h2>
+  <ul class="plain">
+    <li><b>Home network only.</b> The server refuses everything that does not come from your local network, and makes no calls to the internet. Never forward a port to it on your router.</li>
+    <li><b>Nothing is overwritten silently.</b> If the conversation already exists on the computer and differs, <code>pull</code> stops. With <code>--force</code> your local copy is saved as a <code>.bak</code> file first.</li>
+    <li><b>Every upload is checked</b> with a checksum, and each computer has its own secret token that can be revoked.</li>
+  </ul>
+</section>
+
+<details class="panel">
+  <summary>Set up a new computer</summary>
+  <p>The <a href="/devices">Machines</a> page has the exact commands, including a one-line installer for Windows. In short:</p>
+  <ol class="steps">
+    <li>On the server, create a token: <code>sudo -u claudeoff claudeoffd device add &lt;name&gt; --config /etc/claudeoff/server.toml</code></li>
+    <li>Install <code>claudeoff</code> on the computer (download from the Machines page).</li>
+    <li>Log in once: <code>claudeoff login http://{{.Host}} &lt;token&gt;</code></li>
+  </ol>
+</details>
+
+<details class="panel">
+  <summary>Running the server</summary>
+  <dl class="defs">
+    <dt>Status</dt><dd><code>systemctl status claudeoffd</code></dd>
+    <dt>Logs</dt><dd><code>journalctl -u claudeoffd -f</code> &mdash; metadata only; conversation text and tokens are never logged.</dd>
+    <dt>Restart</dt><dd><code>sudo systemctl restart claudeoffd</code></dd>
+    <dt>Computers</dt><dd><code>claudeoffd device list</code>, <code>device add &lt;name&gt;</code>, <code>device revoke &lt;name&gt;</code> (run as the <code>claudeoff</code> user with <code>--config /etc/claudeoff/server.toml</code>).</dd>
+    <dt>Settings</dt><dd><code>/etc/claudeoff/server.toml</code> (listen address, data directory, upload size limit). Restart after changing it.</dd>
+    <dt>Data</dt><dd>Everything lives in the data directory from the settings: a database (<code>claudeoff.db</code>) and the uploaded bundles (<code>blobs/</code>). To back it up, stop the service and copy that directory.</dd>
+    <dt>Update</dt><dd>Run <code>scripts/deploy-pi.sh &lt;user@server&gt;</code> from a clone of the repository. It rebuilds and reinstalls, keeping your settings and data.</dd>
+  </dl>
+</details>
+
+<details class="panel">
+  <summary>Something does not work</summary>
+  <dl class="defs">
+    <dt>&ldquo;server not reachable&rdquo;</dt><dd>The computer cannot resolve <code>{{.Host}}</code> or is not on the home network. Check the name in a browser; on Windows the setup script can add a hosts entry.</dd>
+    <dt>&ldquo;unknown or revoked token&rdquo;</dt><dd>The token was revoked or mistyped. Create a new one on the server and log in again.</dd>
+    <dt>pull says the session differs locally</dt><dd>You continued the same conversation on this computer too. Use <code>--force</code> to replace it (your copy is kept as <code>.bak</code>).</dd>
+    <dt>&ldquo;I don&rsquo;t know where the project is&rdquo;</dt><dd>Use <code>--into &lt;folder&gt;</code> once, or <code>claudeoff map &lt;project-key&gt; &lt;folder&gt;</code> to remember it.</dd>
+    <dt>claude is not found</dt><dd>Install Claude Code, or run the printed <code>claude --resume &lt;id&gt;</code> command yourself in the project folder.</dd>
+    <dt>The conversation is there but the code is old</dt><dd>Run <code>git pull</code> in the project. The warnings on the handoff tell you what was not committed or pushed on the other computer.</dd>
+  </dl>
+</details>
+{{end}}

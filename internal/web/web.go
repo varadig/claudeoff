@@ -29,7 +29,7 @@ type Dashboard struct {
 // New assembles the dashboard.
 func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error) {
 	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}, downloads: downloads}
-	for _, page := range []string{"list", "detail", "projects", "devices", "error"} {
+	for _, page := range []string{"list", "detail", "projects", "devices", "howto", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, err
@@ -49,6 +49,7 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("POST /h/{id}/archive", d.archive)
 	mux.HandleFunc("GET /projects", d.projects)
 	mux.HandleFunc("GET /devices", d.devices)
+	mux.HandleFunc("GET /howto", d.howto)
 	mux.HandleFunc("GET /download/{name}", d.download)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, http.StatusNotFound, "No such page.")

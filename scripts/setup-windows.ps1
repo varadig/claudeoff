@@ -1,12 +1,12 @@
 ﻿# claudeoff — Windows setup script
 #
 # Run (PowerShell, NOT as administrator):
-#   & ([scriptblock]::Create((irm http://cod.lan/download/setup-windows.ps1))) -Token <token>
+#   & ([scriptblock]::Create((irm http://coff.lan/download/setup-windows.ps1))) -Token <token>
 # or from the repo:
 #   powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 [-Token <token>]
 #
 # What it does (idempotent, can be run repeatedly):
-#   1. checks that cod.lan resolves; if not, offers to add a hosts entry (with administrator approval)
+#   1. checks that coff.lan resolves; if not, offers to add a hosts entry (with administrator approval)
 #   2. downloads claudeoff.exe from the Pi into %LOCALAPPDATA%\claudeoff\bin and adds it to the user PATH
 #   3. logs in to the server with the token issued for this machine (claudeoff login)
 #   4. checks that git and claude are present, and lists the handoffs available to pick up
@@ -15,7 +15,7 @@
 
 param(
     [string]$Token = "",
-    [string]$Server = "http://cod.lan",
+    [string]$Server = "http://coff.lan",
     [string]$PiIP = ""   # only needed if the server name does not resolve (a hosts entry is offered)
 )
 

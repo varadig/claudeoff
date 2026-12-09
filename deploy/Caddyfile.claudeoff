@@ -1,7 +1,7 @@
 # Example: claudeoff dashboard + API behind Caddy (add to /etc/caddy/Caddyfile).
 # Behind the proxy claudeoffd sees every request as coming from 127.0.0.1, so LAN filtering happens here.
 # The names must resolve to the server on your LAN (e.g. a DNS rewrite in AdGuard Home / Pi-hole, or hosts entries).
-http://claudeoffdash.lan, http://cod.lan, http://handoff.lan {
+http://claudeoffdash.lan, http://coff.lan, http://handoff.lan {
 	@outside not remote_ip private_ranges
 	respond @outside 403
 	reverse_proxy 127.0.0.1:7777

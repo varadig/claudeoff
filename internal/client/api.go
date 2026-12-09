@@ -19,7 +19,7 @@ import (
 
 // API is the client of claudeoffd /api/v1.
 type API struct {
-	Base  string // e.g. http://cod.lan
+	Base  string // e.g. http://coff.lan
 	Token string
 	HTTP  *http.Client
 }

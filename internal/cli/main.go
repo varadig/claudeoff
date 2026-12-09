@@ -15,7 +15,7 @@ import (
 const usage = `claudeoff — hand Claude Code sessions between machines (local network)
 
 Commands:
-  login <server-url> <token>      save the config, test the connection (e.g. http://cod.lan)
+  login <server-url> <token>      save the config, test the connection (e.g. http://coff.lan)
   push [--session ID|--latest] [--dir MAPPA] [--note "..."] [--with-history] [--yes]
                                    upload a session (default: the latest session of the current directory)
   list [--project .|KEY] [--device NAME] [--status waiting] [-q TEXT] [--json]
