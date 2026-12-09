@@ -114,6 +114,13 @@ func (u *Updater) Install(ctx context.Context, rel Release, progress func(string
 		}
 		return fmt.Errorf("cannot install the new binary: %w", err)
 	}
+	// The short alias (cloff) is a hard link or a copy of the binary that was just moved aside: bring it along.
+	switch refreshed, err := refreshAlias(u.Exe, old); {
+	case err != nil:
+		progress(fmt.Sprintf("warning: could not refresh the %s alias: %v (run `claudeoff alias install`)", AliasName, err))
+	case refreshed:
+		progress("refreshed the " + AliasName + " alias")
+	}
 	return nil
 }
 

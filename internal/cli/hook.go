@@ -119,7 +119,7 @@ func settingsPath(override string) (string, error) {
 // shell-independent and survives the binary being replaced); an absolute path is used only if
 // claudeoff is not on the PATH.
 func hookCommand() (command, warning string) {
-	exe, err := os.Executable()
+	exe, err := primaryExe()
 	if err != nil {
 		return "claudeoff " + claudecfg.Marker, "could not determine the path of claudeoff; the hook assumes it is on the PATH"
 	}

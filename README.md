@@ -86,6 +86,12 @@ next to it as `claudeoff.old`. Nothing is checked or downloaded unless you run t
 installs a specific release (also an older one), `--pre` includes pre-releases. The server (`claudeoffd`)
 is updated with `scripts/deploy-pi.sh`.
 
+### Short command
+
+```bash
+claudeoff alias install     # makes `cloff` next to claudeoff; same program, kept current by `update`
+```
+
 ### Push back automatically when you exit
 
 ```bash

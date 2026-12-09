@@ -26,6 +26,7 @@ Commands:
   hook install|uninstall|status  push a resumed session back automatically when you exit it
   update [--check] [--pre] [--version TAG] [--force]
                                    replace this binary with the latest GitHub release
+  alias install|uninstall|status  the short command "cloff" (same program)
   version
 
 Coming soon: status, doctor.
@@ -58,6 +59,8 @@ func Main(args []string, ui *UI) int {
 		err = cmdHook(ctx, ui, rest)
 	case "update":
 		err = cmdUpdate(ctx, ui, rest)
+	case "alias":
+		err = cmdAlias(ctx, ui, rest)
 	case "version", "--version":
 		ui.Printf("claudeoff %s\n", version.Version)
 	case "help", "-h", "--help":

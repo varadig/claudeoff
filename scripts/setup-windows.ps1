@@ -86,6 +86,9 @@ if ($parts -notcontains $binDir) {
 }
 $env:Path = "$env:Path;$binDir"
 
+# The short command: `cloff` does the same as `claudeoff`.
+& $exe alias install
+
 # --- 3. Login -----------------------------------------------------------------
 Say "Logging in to the server"
 $cfg = Join-Path $env:APPDATA "claudeoff\config.toml"

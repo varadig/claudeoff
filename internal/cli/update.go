@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 
 	"github.com/varadig/claudeoff/internal/selfupdate"
 	"github.com/varadig/claudeoff/internal/version"
@@ -23,12 +22,9 @@ func cmdUpdate(ctx context.Context, ui *UI, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	exe, err := os.Executable()
+	exe, err := primaryExe() // started as `cloff`: the main binary beside it is what gets replaced
 	if err != nil {
 		return err
-	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
 	}
 	u := &selfupdate.Updater{API: os.Getenv(EnvUpdateAPI), Exe: exe}
 
