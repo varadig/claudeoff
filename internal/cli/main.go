@@ -23,9 +23,12 @@ Commands:
                                    download and install a handoff (with path rewriting)
   resume [--into DIR] [--force]  = pull --latest --project . --resume
   map <project-key> <dir>      remember where a project lives on this machine
+  hook install|uninstall|status  push a resumed session back automatically when you exit it
+  update [--check] [--pre] [--version TAG] [--force]
+                                   replace this binary with the latest GitHub release
   version
 
-Hamarosan: status, doctor.
+Coming soon: status, doctor.
 `
 
 // Main is the CLI entry point; the return value is the exit code.
@@ -53,6 +56,8 @@ func Main(args []string, ui *UI) int {
 		err = cmdMap(ui, rest)
 	case "hook":
 		err = cmdHook(ctx, ui, rest)
+	case "update":
+		err = cmdUpdate(ctx, ui, rest)
 	case "version", "--version":
 		ui.Printf("claudeoff %s\n", version.Version)
 	case "help", "-h", "--help":
