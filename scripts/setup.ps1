@@ -3,14 +3,15 @@
 # Run (PowerShell, NOT as administrator):
 #   & ([scriptblock]::Create((irm http://cloff.lan/download/setup.ps1)))
 # or from the repo:
-#   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-Server http://cloff.lan] [-Token <token>] [-Name <machine-name>]
+#   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-Server http://cloff.lan] [-Token <token>] [-Name <machine-name>] [-Code <2fa-code>]
 #
 # What it does (idempotent, can be run repeatedly):
 #   1. finds the claudeoff server on the local network (-Server, well-known names, then a subnet scan)
 #      and asks you to confirm a server it found by scanning
 #   2. downloads claudeoff.exe from that server into %LOCALAPPDATA%\claudeoff\bin and adds it to the user PATH
 #   3. registers this machine on the server (claudeoff enroll) and logs in; the server must allow it:
-#      press "Allow one new machine" on its dashboard (Machines page) just before. -Token skips this
+#      press "Allow one new machine" on its dashboard (Machines page) just before, and have your
+#      authenticator app ready if the server uses two-factor codes. -Token skips this
 #      and logs in with a token you created on the server by hand.
 #   4. checks that git and claude are present, and lists the handoffs available to pick up
 #
@@ -19,7 +20,8 @@
 param(
     [string]$Server = "",
     [string]$Token = "",
-    [string]$Name = ""
+    [string]$Name = "",
+    [string]$Code = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -138,6 +140,8 @@ if ($needLogin) {
         Write-Host "  Registering this machine (the server must allow it: dashboard -> Machines -> Allow one new machine)."
         $enrollArgs = @($Server)
         if ($Name) { $enrollArgs += @("--name", $Name) }
+        if (-not $Code -and $health.enroll_code_required) { $Code = Read-Host "  Two-factor code from your authenticator app" }
+        if ($Code) { $enrollArgs += @("--code", $Code.Trim()) }
         & $exe enroll @enrollArgs
         if ($LASTEXITCODE -ne 0) { Fail "Registration failed. Allow it on the dashboard and run the script again, or create a token on the server (claudeoffd device add <name>) and pass -Token." }
     }

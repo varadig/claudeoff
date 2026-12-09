@@ -11,7 +11,8 @@
 #      and asks you to confirm a server it found by scanning
 #   2. downloads claudeoff for this machine from that server into ~/.local/bin and puts it on the PATH
 #   3. registers this machine on the server (claudeoff enroll) and logs in; the server must allow it:
-#      press "Allow one new machine" on its dashboard (Machines page) just before. --token skips this
+#      press "Allow one new machine" on its dashboard (Machines page) just before, and have your
+#      authenticator app ready if the server uses two-factor codes. --token skips this
 #      and logs in with a token you created on the server by hand.
 #   4. checks that git and claude are present, and lists the handoffs available to pick up
 #
@@ -22,14 +23,15 @@
 main() {
 set -euo pipefail
 
-local token="" server="" machine_name=""
+local token="" server="" machine_name="" code=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --token|-t)  token="${2:-}"; shift 2 ;;
         --server)    server="${2:-}"; shift 2 ;;
         --name)      machine_name="${2:-}"; shift 2 ;;
-        -h|--help)   sed -n '2,19p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//'; return 0 ;;
-        *)           fail "Unknown argument: $1 (usage: [--server <url>] [--token <token>] [--name <machine-name>])" ;;
+        --code)      code="${2:-}"; shift 2 ;;
+        -h|--help)   sed -n '2,20p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed 's/^# \{0,1\}//'; return 0 ;;
+        *)           fail "Unknown argument: $1 (usage: [--server <url>] [--token <token>] [--name <machine-name>] [--code <2fa-code>])" ;;
     esac
 done
 
@@ -124,6 +126,13 @@ if [ "$need_login" -eq 1 ]; then
         echo "  Registering this machine (the server must allow it: dashboard → Machines → Allow one new machine)."
         local enroll_args=("$server")
         if [ -n "$machine_name" ]; then enroll_args+=(--name "$machine_name"); fi
+        # The server asks for a two-factor code when TOTP is set up. Asked here (not by the program), because
+        # under `curl | bash` the program's stdin is the script, not the keyboard.
+        if [ -z "$code" ] && printf '%s' "$health" | grep -q '"enroll_code_required"[[:space:]]*:[[:space:]]*true'; then
+            code="$(ask "  Two-factor code from your authenticator app: ")"
+        fi
+        code="$(printf '%s' "$code" | tr -d '[:space:]')"
+        if [ -n "$code" ]; then enroll_args+=(--code "$code"); fi
         "$exe" enroll "${enroll_args[@]}" || fail "Registration failed. Allow it on the dashboard and run the script again, or create a token on the server (claudeoffd device add <name>) and pass --token."
     fi
 fi

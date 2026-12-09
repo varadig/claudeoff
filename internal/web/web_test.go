@@ -14,12 +14,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/varadig/claudeoff/internal/bundle"
 	"github.com/varadig/claudeoff/internal/gitinfo"
+	"github.com/varadig/claudeoff/internal/passhash"
 	"github.com/varadig/claudeoff/internal/protocol"
 	"github.com/varadig/claudeoff/internal/session"
 	"github.com/varadig/claudeoff/internal/store"
+	"github.com/varadig/claudeoff/internal/totp"
 	"github.com/varadig/claudeoff/internal/warning"
 )
 
@@ -206,5 +209,113 @@ func TestEnrollButton(t *testing.T) {
 	// setup() leaves the mode unset: the window buttons only work in "window" mode.
 	if c := post("open", tok, tok); c != http.StatusConflict {
 		t.Errorf("mode not window: %d", c)
+	}
+}
+
+func TestLogin(t *testing.T) {
+	h, st, id := setup(t)
+	ctx := context.Background()
+	hash, _ := passhash.Hash("correct horse battery")
+	if code := get(h, "/").Code; code != 200 {
+		t.Fatalf("no password set: dashboard must be open, got %d", code)
+	}
+	st.SetDashboardPasswordHash(ctx, hash)
+
+	if w := get(h, "/h/"+id); w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/login?next=") {
+		t.Fatalf("protected page: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	// Static files, the login page and downloads stay reachable without a login.
+	for _, p := range []string{"/login", "/static/app.js", "/download/setup.sh"} {
+		if w := get(h, p); w.Code != 200 {
+			t.Errorf("%s: %d", p, w.Code)
+		}
+	}
+
+	tok := strings.Repeat("a", 43)
+	login := func(pw, code, next string) *httptest.ResponseRecorder {
+		form := url.Values{"csrf": {tok}, "password": {pw}, "code": {code}, "next": {next}}
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := login("wrong password!", "", "/"); w.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong password: %d", w.Code)
+	}
+	w := login("correct horse battery", "", "https://evil.example/")
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" {
+		t.Fatalf("login must not redirect off-site: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	var sess *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == sessionCookie {
+			sess = c
+		}
+	}
+	if sess == nil || !sess.HttpOnly || sess.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("session cookie: %+v", sess)
+	}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.AddCookie(sess)
+	rw := httptest.NewRecorder()
+	h.ServeHTTP(rw, r)
+	if rw.Code != 200 {
+		t.Fatalf("with session: %d", rw.Code)
+	}
+	// Logout ends the session server-side.
+	r = httptest.NewRequest("POST", "/logout", nil)
+	r.AddCookie(sess)
+	h.ServeHTTP(httptest.NewRecorder(), r)
+	r = httptest.NewRequest("GET", "/", nil)
+	r.AddCookie(sess)
+	rw = httptest.NewRecorder()
+	h.ServeHTTP(rw, r)
+	if rw.Code != http.StatusSeeOther {
+		t.Fatalf("after logout: %d", rw.Code)
+	}
+	// Login without the CSRF cookie is refused.
+	r = httptest.NewRequest("POST", "/login", strings.NewReader("password=correct+horse+battery"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rw = httptest.NewRecorder()
+	h.ServeHTTP(rw, r)
+	if rw.Code != http.StatusForbidden {
+		t.Errorf("no csrf: %d", rw.Code)
+	}
+}
+
+func TestLoginTOTPAndLockout(t *testing.T) {
+	h, st, _ := setup(t)
+	ctx := context.Background()
+	hash, _ := passhash.Hash("correct horse battery")
+	st.SetDashboardPasswordHash(ctx, hash)
+	secret, _ := totp.NewSecret()
+	st.SetTOTPSecret(ctx, secret)
+	tok := strings.Repeat("a", 43)
+	login := func(pw, code string) int {
+		form := url.Values{"csrf": {tok}, "password": {pw}, "code": {code}}
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	good, _ := totp.Code(secret, totp.Step(time.Now()))
+	if c := login("correct horse battery", ""); c != http.StatusUnauthorized {
+		t.Fatalf("password without code: %d", c)
+	}
+	if c := login("correct horse battery", good); c != http.StatusSeeOther {
+		t.Fatalf("password + code: %d", c)
+	}
+	if c := login("correct horse battery", good); c != http.StatusUnauthorized {
+		t.Fatalf("a code works once: %d", c)
+	}
+	for i := 0; i < 5; i++ {
+		login("nope nope nope", "000000")
+	}
+	if c := login("correct horse battery", good); c != http.StatusTooManyRequests {
+		t.Fatalf("lockout: %d", c)
 	}
 }

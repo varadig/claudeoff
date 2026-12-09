@@ -103,6 +103,16 @@ CREATE VIRTUAL TABLE handoffs_fts USING fts5(
 	expires_at INTEGER NOT NULL,
 	remaining  INTEGER NOT NULL
 );`,
+	// 5: key/value settings (TOTP secret, dashboard password hash) and dashboard login sessions.
+	`CREATE TABLE settings (
+	key   TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
+CREATE TABLE web_sessions (
+	token_hash TEXT PRIMARY KEY,
+	created_at INTEGER NOT NULL,
+	expires_at INTEGER NOT NULL
+);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

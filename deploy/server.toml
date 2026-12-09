@@ -13,5 +13,7 @@ max_unpacked_mb = 4096
 # How machines may register themselves (setup script / claudeoff enroll):
 #   "window" - only while a window is open (dashboard Machines page, or `claudeoffd enroll open`)
 #   "open"   - any machine on the local network, any time (convenient, less safe)
+#   "totp"   - any time, but only with a valid authenticator code (`claudeoffd totp setup` first)
 #   "off"    - never; create tokens by hand with `claudeoffd device add`
+# Whenever a TOTP secret is set up, every registration needs a code, whatever the mode.
 enrollment = "window"

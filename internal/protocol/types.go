@@ -129,6 +129,7 @@ const ServiceName = "claudeoff"
 // EnrollRequest asks the server to register this machine (POST /api/v1/enroll, no token needed).
 type EnrollRequest struct {
 	Name string `json:"name"`
+	Code string `json:"code,omitempty"` // two-factor code, when the server has TOTP set up
 }
 
 // EnrollResponse carries the new machine and its token; the token is shown only once.
@@ -143,6 +144,8 @@ type Health struct {
 	Version    string `json:"version"`
 	APIVersion int    `json:"api_version"`
 	UptimeSec  int64  `json:"uptime_sec"`
+	// EnrollCodeRequired: registering a machine needs a two-factor code (the setup scripts ask for it).
+	EnrollCodeRequired bool `json:"enroll_code_required,omitempty"`
 }
 
 // Error is the body of every error response.

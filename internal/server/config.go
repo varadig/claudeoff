@@ -16,14 +16,13 @@ const DefaultConfigPath = "/etc/claudeoff/server.toml"
 
 // Config is the server settings (/etc/claudeoff/server.toml).
 type Config struct {
-	Listen            string `toml:"listen"`
-	DataDir           string `toml:"data_dir"`
-	RetentionDays     int    `toml:"retention_days"`
-	MaxUploadMB       int64  `toml:"max_upload_mb"`
-	MaxUnpackedMB     int64  `toml:"max_unpacked_mb"`
-	DashboardPassword string `toml:"dashboard_password"`
-	MDNS              bool   `toml:"mdns"`
-	Enrollment        string `toml:"enrollment"` // off | window | open (see deploy/server.toml)
+	Listen        string `toml:"listen"`
+	DataDir       string `toml:"data_dir"`
+	RetentionDays int    `toml:"retention_days"`
+	MaxUploadMB   int64  `toml:"max_upload_mb"`
+	MaxUnpackedMB int64  `toml:"max_unpacked_mb"`
+	MDNS          bool   `toml:"mdns"`
+	Enrollment    string `toml:"enrollment"` // off | window | open | totp (see deploy/server.toml)
 }
 
 // Defaults are the default values. listen covers all interfaces, because the Pi's Caddy proxies from
@@ -69,8 +68,8 @@ func (c Config) validate() error {
 		return errors.New("config: max_upload_mb must be at least 1")
 	case c.MaxUnpackedMB < c.MaxUploadMB:
 		return errors.New("config: max_unpacked_mb must not be smaller than max_upload_mb")
-	case c.Enrollment != "off" && c.Enrollment != "window" && c.Enrollment != "open":
-		return errors.New(`config: enrollment must be "off", "window" or "open"`)
+	case c.Enrollment != "off" && c.Enrollment != "window" && c.Enrollment != "open" && c.Enrollment != "totp":
+		return errors.New(`config: enrollment must be "off", "window", "open" or "totp"`)
 	case c.RetentionDays < 1:
 		return errors.New("config: retention_days must be at least 1")
 	}

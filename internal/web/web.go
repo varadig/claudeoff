@@ -24,7 +24,8 @@ type Dashboard struct {
 	log        *slog.Logger
 	tmpl       map[string]*template.Template
 	downloads  string // directory of the CLI binaries (uploaded by the deploy script); "" = none
-	enrollMode string // off | window | open, from server.toml
+	enrollMode string // off | window | open | totp, from server.toml
+	loginFails failLimiter
 }
 
 // SetEnrollmentMode tells the Machines page how self-enrollment is configured.
@@ -33,7 +34,7 @@ func (d *Dashboard) SetEnrollmentMode(m string) { d.enrollMode = m }
 // New assembles the dashboard.
 func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error) {
 	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}, downloads: downloads}
-	for _, page := range []string{"list", "detail", "projects", "devices", "howto", "error"} {
+	for _, page := range []string{"list", "detail", "projects", "devices", "howto", "login", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, err
@@ -48,6 +49,9 @@ func (d *Dashboard) Handler() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(assets, "static")
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.HandleFunc("GET /login", d.loginGet)
+	mux.HandleFunc("POST /login", d.loginPost)
+	mux.HandleFunc("POST /logout", d.logout)
 	mux.HandleFunc("GET /{$}", d.list)
 	mux.HandleFunc("GET /h/{id}", d.detail)
 	mux.HandleFunc("POST /h/{id}/archive", d.archive)
@@ -59,7 +63,7 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, http.StatusNotFound, "No such page.")
 	})
-	return securityHeaders(mux)
+	return securityHeaders(d.requireLogin(mux))
 }
 
 // securityHeaders: scripts/styles load only from our own origin, and the page cannot be framed.

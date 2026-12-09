@@ -31,6 +31,8 @@ Usage:
   claudeoffd device list [--data D]                            list the machines
   claudeoffd enroll open [--ttl 10m] [--count 1]               let machines register themselves (setup script / claudeoff enroll)
   claudeoffd enroll close|status
+  claudeoffd totp setup [--reset] [--light] | status | disable          two-factor codes for registering machines (and the dashboard login)
+  claudeoffd dashboard passwd | status | disable             password login for the dashboard (plus a code if totp is set up)
   claudeoffd version
 `
 
@@ -48,6 +50,10 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		err = device(args, stdout)
 	case "enroll":
 		err = enroll(args, stdout)
+	case "totp":
+		err = totpCmd(args, stdout, os.Stdin)
+	case "dashboard":
+		err = dashboardCmd(args, stdout, os.Stdin)
 	case "version":
 		fmt.Fprintln(stdout, "claudeoffd", version.Version)
 	case "help", "-h", "--help":

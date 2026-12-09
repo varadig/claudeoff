@@ -3,21 +3,25 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
 	"github.com/varadig/claudeoff/internal/client"
+	"github.com/varadig/claudeoff/internal/protocol"
 )
 
 func cmdEnroll(ctx context.Context, ui *UI, args []string) error {
 	fs := newFlags("enroll", ui)
 	name := fs.String("name", "", "machine name (default: this machine's host name)")
+	code := fs.String("code", "", "two-factor code from your authenticator app (asked for if the server needs one)")
 	if err := fs.Parse(reorder(args)); err != nil {
 		return err
 	}
 	rest := fs.Args()
 	if len(rest) != 1 {
-		return errors.New("usage: claudeoff enroll <server-url> [--name NAME]")
+		return errors.New("usage: claudeoff enroll <server-url> [--name NAME] [--code 123456]")
 	}
 	server, err := normalizeServer(rest[0])
 	if err != nil {
@@ -26,7 +30,25 @@ func cmdEnroll(ctx context.Context, ui *UI, args []string) error {
 	if *name == "" {
 		*name = defaultMachineName()
 	}
-	res, err := client.NewAPI(server, "").Enroll(ctx, *name)
+	api := client.NewAPI(server, "")
+	var res protocol.EnrollResponse
+	for attempt := 0; ; attempt++ {
+		res, err = api.Enroll(ctx, *name, *code)
+		var ae *client.APIError
+		if err == nil || !errors.As(err, &ae) || ae.Status != http.StatusUnauthorized {
+			break
+		}
+		// 401: a code is needed, or the one we sent was wrong. Ask again, three tries at most.
+		if !ui.Interactive || attempt >= 3 {
+			return fmt.Errorf("%w (pass the code with --code)", err)
+		}
+		if *code != "" {
+			ui.Printf("%s %s\n", ui.c(cYellow, "!"), ae.Message)
+		}
+		ui.Printf("Two-factor code: ")
+		line, _ := ui.line()
+		*code = strings.TrimSpace(line)
+	}
 	if err != nil {
 		return err
 	}

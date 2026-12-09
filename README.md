@@ -69,7 +69,28 @@ Registration is controlled by `enrollment` in `server.toml`:
 | --- | --- |
 | `"window"` (default) | only while a window is open (dashboard button or `claudeoffd enroll open [--ttl 10m] [--count 1]`) |
 | `"open"` | any machine on the local network can register at any time (rate-limited) |
+| `"totp"` | any time, but only with a valid two-factor code (needs `claudeoffd totp setup`) |
 | `"off"` | no self-registration; use `claudeoffd device add <name>` and `claudeoff login <server> <token>` |
+
+### Two-factor codes and the dashboard login
+
+```bash
+sudo -u claudeoff claudeoffd totp setup --config /etc/claudeoff/server.toml       # prints a QR code to scan with an authenticator app (--light on a light terminal)
+sudo -u claudeoff claudeoffd dashboard passwd --config /etc/claudeoff/server.toml # password login for the dashboard
+```
+
+- **TOTP** (standard 6-digit codes, any authenticator app). Once set up, registering a machine needs a
+  code in every mode (the setup scripts ask for it), in addition to the window if the mode is `"window"`.
+  Setup is saved only after you type a valid code, so a typo cannot lock you out. Each code works once, and
+  five wrong codes a minute lock registration for the rest of that minute.
+- **Dashboard login**: without a password the dashboard is open to the whole LAN (it shows session
+  contents). With one, every page needs a login (password, plus a code if TOTP is set up; sessions last 7
+  days). The CLI/API keep using their tokens; the setup scripts and CLI downloads stay public so new machines
+  can fetch them. `claudeoffd dashboard disable` and `claudeoffd totp disable` turn them off again.
+- The same TOTP secret protects both, and a code is single-use: after you log in, registering a machine in
+  the same 30 seconds needs the next code.
+- Passwords are stored as salted PBKDF2-SHA256 hashes. The TOTP secret has to be stored readable (the server
+  must compute codes) in the SQLite database in the data directory, so protect that directory (it is `0700`).
 
 Security: the registration endpoint hands out a token to whoever asks while it is open, and the LAN
 filter is the only other check. Anyone on your local network (guest Wi-Fi, a compromised smart device)

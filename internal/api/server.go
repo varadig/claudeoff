@@ -20,11 +20,12 @@ type Options struct {
 
 // Server holds the API handlers.
 type Server struct {
-	store   *store.Store
-	log     *slog.Logger
-	opt     Options
-	started time.Time
-	limiter openLimiter
+	store     *store.Store
+	log       *slog.Logger
+	opt       Options
+	started   time.Time
+	openLimit limiter
+	codeFails limiter
 }
 
 // New assembles the server.
@@ -32,7 +33,8 @@ func New(st *store.Store, log *slog.Logger, opt Options) *Server {
 	if opt.Enrollment == "" {
 		opt.Enrollment = EnrollWindow
 	}
-	return &Server{store: st, log: log, opt: opt, started: time.Now()}
+	return &Server{store: st, log: log, opt: opt, started: time.Now(),
+		openLimit: limiter{max: 10}, codeFails: limiter{max: 5}}
 }
 
 // Handler is the full HTTP handler: LAN filter → logging → routes.
@@ -65,8 +67,10 @@ func (s *Server) Handler(dashboard http.Handler) http.Handler {
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	secret, _ := s.store.TOTPSecret(r.Context())
 	writeJSON(w, http.StatusOK, protocol.Health{
-		Service: protocol.ServiceName, Version: version.Version, APIVersion: protocol.APIVersion,
+		EnrollCodeRequired: secret != "",
+		Service:            protocol.ServiceName, Version: version.Version, APIVersion: protocol.APIVersion,
 		UptimeSec: int64(time.Since(s.started).Seconds()),
 	})
 }

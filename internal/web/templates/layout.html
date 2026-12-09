@@ -10,12 +10,13 @@
 <body>
 <header class="top">
   <a class="brand" href="/">claude<span>off</span></a>
-  <nav>
+  {{if ne .Nav "login"}}<nav>
     <a href="/" {{if eq .Nav "list"}}aria-current="page"{{end}}>Handoffs</a>
     <a href="/projects" {{if eq .Nav "projects"}}aria-current="page"{{end}}>Projects</a>
     <a href="/devices" {{if eq .Nav "devices"}}aria-current="page"{{end}}>Machines</a>
     <a href="/howto" {{if eq .Nav "howto"}}aria-current="page"{{end}}>How to</a>
   </nav>
+  <form class="logout" id="logout" method="post" action="/logout" hidden><button type="submit" class="secondary">Log out</button></form>{{end}}
 </header>
 <main>
 {{template "content" .}}

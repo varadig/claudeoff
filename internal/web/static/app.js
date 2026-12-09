@@ -1,5 +1,8 @@
 // claudeoff dashboard: auto-apply filters and copy commands. No external dependencies.
 (function () {
+  // The login cookie flag is set by the server only after a login; without it there is nothing to log out of.
+  var lo = document.getElementById("logout");
+  if (lo && document.cookie.indexOf("claudeoff_loggedin=1") !== -1) { lo.hidden = false; }
   var form = document.getElementById("filters");
   if (form) {
     var submit = function () {

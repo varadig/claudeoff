@@ -85,8 +85,8 @@ func (a *API) Health(ctx context.Context) (protocol.Health, error) {
 }
 
 // Enroll registers this machine on the server (no token needed) and returns the new token.
-func (a *API) Enroll(ctx context.Context, name string) (protocol.EnrollResponse, error) {
-	body, err := json.Marshal(protocol.EnrollRequest{Name: name})
+func (a *API) Enroll(ctx context.Context, name, code string) (protocol.EnrollResponse, error) {
+	body, err := json.Marshal(protocol.EnrollRequest{Name: name, Code: code})
 	if err != nil {
 		return protocol.EnrollResponse{}, err
 	}
