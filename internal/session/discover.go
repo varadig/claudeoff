@@ -15,20 +15,20 @@ import (
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// ValidID igaz, ha az id UUID alakú. Útvonalba csak validált id kerülhet.
+// ValidID is true if id is UUID-shaped. Only validated ids may be used in paths.
 func ValidID(id string) bool { return uuidRe.MatchString(id) }
 
-// File egy session a helyi gépen.
+// File is a session on the local machine.
 type File struct {
 	ID         string
-	ProjectDir string // ~/.claude/projects/<kódolt-cwd>
+	ProjectDir string // ~/.claude/projects/<encoded-cwd>
 	JSONL      string // <ProjectDir>/<ID>.jsonl
-	AuxDir     string // <ProjectDir>/<ID>, üres, ha nincs
+	AuxDir     string // <ProjectDir>/<ID>, empty if absent
 	ModTime    time.Time
 	Size       int64
 }
 
-// ClaudeHome a Claude Code konfigurációs könyvtára: CLAUDE_CONFIG_DIR vagy ~/.claude.
+// ClaudeHome is Claude Code's configuration directory: CLAUDE_CONFIG_DIR or ~/.claude.
 func ClaudeHome() (string, error) {
 	if d := os.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
 		return d, nil
@@ -40,12 +40,12 @@ func ClaudeHome() (string, error) {
 	return filepath.Join(home, ".claude"), nil
 }
 
-// ProjectsDir a sessionöket tartalmazó könyvtár.
+// ProjectsDir is the directory containing the sessions.
 func ProjectsDir(claudeHome string) string { return filepath.Join(claudeHome, "projects") }
 
-// ProjectDirFor megkeresi a cwd-hez tartozó projektmappát. A cwd-t abszolút és
-// symlink-feloldott alakban is kipróbálja (macOS: /tmp → /private/tmp), és az első
-// létezőt adja vissza; ha egyik sem létezik, az abszolút alak kódolását.
+// ProjectDirFor finds the project directory for cwd. It tries the cwd both in absolute and
+// symlink-resolved form (macOS: /tmp → /private/tmp) and returns the first that exists;
+// if neither exists, the encoding of the absolute form.
 func ProjectDirFor(claudeHome, cwd string) (string, error) {
 	abs, err := filepath.Abs(cwd)
 	if err != nil {
@@ -64,7 +64,7 @@ func ProjectDirFor(claudeHome, cwd string) (string, error) {
 	return filepath.Join(ProjectsDir(claudeHome), EncodeCwd(abs)), nil
 }
 
-// List a projektmappa sessionjei, legutóbb módosított elöl. Nem létező mappa → üres lista.
+// List returns the project directory's sessions, most recently modified first. A missing directory → empty list.
 func List(projectDir string) ([]File, error) {
 	entries, err := os.ReadDir(projectDir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -89,7 +89,7 @@ func List(projectDir string) ([]File, error) {
 	return out, nil
 }
 
-// Find az összes projektmappában megkeresi az adott id-jű sessiont.
+// Find looks up the session with the given id across all project directories.
 func Find(claudeHome, id string) (File, error) {
 	if !ValidID(id) {
 		return File{}, fmt.Errorf("érvénytelen session id: %q", id)
@@ -125,7 +125,7 @@ func isDir(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-// ReadCustomTitle a <sessionId>/custom-title.json címét adja; hiba vagy hiány esetén "".
+// ReadCustomTitle returns the title from <sessionId>/custom-title.json; "" on error or if absent.
 func ReadCustomTitle(auxDir string) string {
 	if auxDir == "" {
 		return ""

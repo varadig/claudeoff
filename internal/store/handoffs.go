@@ -16,8 +16,8 @@ import (
 	"github.com/varadig/claudeoff/internal/warning"
 )
 
-// CreateHandoff eltárol egy új handoffot. Ugyanannak a sessionnek a korábbi, még élő
-// (waiting/picked) handoffjai superseded státuszt kapnak; ezek id-jeit is visszaadja.
+// CreateHandoff stores a new handoff. Earlier, still live (waiting/picked) handoffs of the
+// same session get the superseded status; their ids are returned too.
 func (s *Store) CreateHandoff(ctx context.Context, dev protocol.Device, m protocol.HandoffMeta) (id string, superseded []string, err error) {
 	id = uuid.NewString()
 	gitJSON, err := json.Marshal(m.Git)
@@ -100,7 +100,7 @@ func dedupWarnings(ws []warning.Warning) []warning.Warning {
 	return out
 }
 
-// Handoff egy handoff a figyelmeztetésekkel és az átvételekkel.
+// Handoff returns a handoff with its warnings and pickups.
 func (s *Store) Handoff(ctx context.Context, id string) (protocol.Handoff, error) {
 	h, err := s.scanHandoff(s.db.QueryRowContext(ctx, handoffCols+` WHERE h.id = ?`, id))
 	if err != nil {
@@ -113,7 +113,7 @@ func (s *Store) Handoff(ctx context.Context, id string) (protocol.Handoff, error
 	return h, s.attachPickups(ctx, hs)
 }
 
-// Pickup rögzíti az átvételt; waiting → picked (superseded/archived nem változik).
+// Pickup records a pickup; waiting → picked (superseded/archived do not change).
 func (s *Store) Pickup(ctx context.Context, id string, dev protocol.Device, targetCwd string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		var seq int64
@@ -133,7 +133,7 @@ func (s *Store) Pickup(ctx context.Context, id string, dev protocol.Device, targ
 	})
 }
 
-// Archive archiváltra állítja a handoffot.
+// Archive sets the handoff to archived.
 func (s *Store) Archive(ctx context.Context, id string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE handoffs SET status = 'archived' WHERE id = ?`, id)
 	if err != nil {

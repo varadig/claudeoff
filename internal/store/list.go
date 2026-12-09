@@ -12,16 +12,16 @@ import (
 	"github.com/varadig/claudeoff/internal/protocol"
 )
 
-// ErrBadCursor: a lapozó cursor érvénytelen.
+// ErrBadCursor: the paging cursor is invalid.
 var ErrBadCursor = errors.New("érvénytelen cursor")
 
-// Filter a lista szűrői; az üres mező nem szűr.
+// Filter holds the list filters; an empty field does not filter.
 type Filter struct {
 	Project string // projekt kulcs
-	Device  string // gépnév
+	Device  string // device name
 	Status  string
-	Warning string // figyelmeztetés kód, vagy "any" = bármilyen
-	Query   string // teljes szöveges keresés
+	Warning string // warning code, or "any" = any warning
+	Query   string // full-text search
 	Since   time.Time
 	Limit   int
 	Cursor  string
@@ -32,7 +32,7 @@ const (
 	MaxLimit     = 500
 )
 
-// ListHandoffs a szűrt handoffok, legújabb elöl, kurzoros lapozással.
+// ListHandoffs returns the filtered handoffs, newest first, with cursor paging.
 func (s *Store) ListHandoffs(ctx context.Context, f Filter) (protocol.HandoffList, error) {
 	out := protocol.HandoffList{Handoffs: []protocol.Handoff{}}
 	limit := f.Limit
@@ -117,8 +117,8 @@ func (s *Store) ListHandoffs(ctx context.Context, f Filter) (protocol.HandoffLis
 	return out, nil
 }
 
-// ftsQuery a felhasználói szövegből biztonságos FTS5 kifejezést készít: minden szó
-// idézőjelbe kerül (így az FTS operátorai nem értelmeződnek) és prefix-keresés lesz.
+// ftsQuery builds a safe FTS5 expression from user text: every word is
+// quoted (so FTS operators are not interpreted) and becomes a prefix search.
 func ftsQuery(q string) string {
 	words := strings.FieldsFunc(q, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	var parts []string

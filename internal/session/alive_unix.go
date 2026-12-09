@@ -9,6 +9,6 @@ import (
 
 func processAlive(pid int) bool {
 	err := syscall.Kill(pid, 0)
-	// EPERM: létezik, csak más user folyamata.
+	// EPERM: exists, just another user's process.
 	return err == nil || errors.Is(err, syscall.EPERM)
 }

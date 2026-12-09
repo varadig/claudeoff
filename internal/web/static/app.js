@@ -1,9 +1,9 @@
-// claudeoff dashboard: szűrők automatikus alkalmazása és parancs másolása. Külső függőség nincs.
+// claudeoff dashboard: auto-apply filters and copy commands. No external dependencies.
 (function () {
   var form = document.getElementById("filters");
   if (form) {
     var submit = function () {
-      // Üres mezők ne kerüljenek az URL-be.
+      // Empty fields should not end up in the URL.
       Array.prototype.forEach.call(form.elements, function (el) { el.disabled = el.name && el.value === ""; });
       form.submit();
     };
@@ -11,12 +11,12 @@
     var q = form.querySelector('input[name="q"]');
     if (q) {
       q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(submit, 350); });
-      // A fókusz és a kurzor maradjon a keresőmezőben újratöltés után.
+      // Keep the focus and cursor in the search field after reloading.
       if (q.value) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     }
     Array.prototype.forEach.call(form.querySelectorAll("select"), function (s) { s.addEventListener("change", submit); });
   }
-  // Clipboard API csak biztonságos (https) környezetben van; http-n a régi execCommand kell.
+  // The Clipboard API exists only in a secure (https) context; over http the old execCommand is needed.
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (btn) {
     btn.addEventListener("click", function () {
       var input = document.getElementById(btn.getAttribute("data-copy"));

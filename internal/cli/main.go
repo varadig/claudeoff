@@ -28,7 +28,7 @@ Parancsok:
 Hamarosan: status, doctor.
 `
 
-// Main a CLI belépési pontja; a visszatérési érték az exit kód.
+// Main is the CLI entry point; the return value is the exit code.
 func Main(args []string, ui *UI) int {
 	if len(args) == 0 {
 		fmt.Fprint(ui.Err, usage)
@@ -74,7 +74,7 @@ func Main(args []string, ui *UI) int {
 
 var errAborted = errors.New("megszakítva")
 
-// connect betölti a konfigot és API klienst ad.
+// connect loads the config and returns an API client.
 func connect() (client.Config, *client.API, error) {
 	path, err := client.ConfigPath()
 	if err != nil {

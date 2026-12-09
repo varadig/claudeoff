@@ -53,7 +53,7 @@ func newEnv(t *testing.T) *env {
 	return &env{t: t, st: st, h: srv.Handler(nil), token: tok, logs: logs}
 }
 
-// do egy kérést futtat a megadott forráscímről.
+// do runs a request from the given source address.
 func (e *env) do(method, target string, body io.Reader, contentType, remote string, auth bool) *httptest.ResponseRecorder {
 	e.t.Helper()
 	r := httptest.NewRequest(method, target, body)
@@ -73,7 +73,7 @@ func (e *env) lan(method, target string, body io.Reader, ct string) *httptest.Re
 	return e.do(method, target, body, ct, "192.168.1.50:51000", true)
 }
 
-// makeBundle egy valódi, bundle.Write-tal készült csomag.
+// makeBundle is a real bundle built with bundle.Write.
 func makeBundle(t *testing.T, content string) []byte {
 	t.Helper()
 	dir := t.TempDir()
@@ -103,7 +103,7 @@ func testMeta(b []byte) protocol.HandoffMeta {
 	}
 }
 
-// multipartBody felépíti a push kérést; a részek sorrendje paraméterezhető.
+// multipartBody builds the push request; the order of the parts is configurable.
 func multipartBody(t *testing.T, m any, b []byte, bundleFirst bool) (io.Reader, string) {
 	t.Helper()
 	var buf bytes.Buffer
@@ -164,7 +164,7 @@ func TestLANFilter(t *testing.T) {
 			t.Errorf("%s: %d, want %d", remote, w.Code, want)
 		}
 	}
-	// Az X-Forwarded-For nem számít.
+	// X-Forwarded-For does not count.
 	r := httptest.NewRequest("GET", "/api/v1/health", nil)
 	r.RemoteAddr = "8.8.8.8:1"
 	r.Header.Set("X-Forwarded-For", "192.168.1.2")
@@ -174,7 +174,7 @@ func TestLANFilter(t *testing.T) {
 	if w.Code != 403 {
 		t.Errorf("X-Forwarded-For: %d", w.Code)
 	}
-	// A dashboard helykitöltő is szűrt.
+	// The dashboard placeholder is filtered too.
 	if w := e.do("GET", "/", nil, "", "8.8.8.8:1", false); w.Code != 403 {
 		t.Errorf("dashboard publikus IP-ről: %d", w.Code)
 	}
@@ -271,7 +271,7 @@ func TestPushListPickupFlow(t *testing.T) {
 		t.Fatalf("részletek: %+v", h)
 	}
 
-	// Újabb push ugyanabból a sessionből: a régi superseded.
+	// Another push from the same session: the old one becomes superseded.
 	b2 := makeBundle(t, "{\"type\":\"user\"}\n{\"type\":\"assistant\"}\n")
 	cr2 := decode[protocol.CreateResponse](t, e.push(testMeta(b2), b2))
 	if len(cr2.Superseded) != 1 || cr2.Superseded[0] != cr.ID {

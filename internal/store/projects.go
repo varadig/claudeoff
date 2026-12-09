@@ -9,7 +9,7 @@ import (
 	"github.com/varadig/claudeoff/internal/protocol"
 )
 
-// ProjectSummary egy projekt a legutóbbi handoffjával.
+// ProjectSummary is a project with its latest handoff.
 type ProjectSummary struct {
 	protocol.Project
 	HandoffCount int
@@ -17,10 +17,10 @@ type ProjectSummary struct {
 	LastID       string
 	LastTitle    string
 	LastDevice   string
-	LastWarnings []string // a legutóbbi handoff figyelmeztetés-kódjai
+	LastWarnings []string // warning codes of the latest handoff
 }
 
-// Projects a projektek, legutóbbi aktivitás szerint.
+// Projects returns the projects, by latest activity.
 func (s *Store) Projects(ctx context.Context) ([]ProjectSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT p.key, p.display_name, p.remote_url, p.is_github, c.n, h.created_at, h.id, h.title, d.name,

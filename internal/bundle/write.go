@@ -12,14 +12,14 @@ import (
 	"github.com/varadig/claudeoff/internal/session"
 )
 
-// Options a csomag opcionális részei.
+// Options are the optional parts of the bundle.
 type Options struct {
-	HistoryDir string            // ~/.claude/file-history/<id>, ha át kell vinni
-	Patch      map[string][]byte // patch/<név> → tartalom
+	HistoryDir string            // ~/.claude/file-history/<id>, if it should be transferred
+	Patch      map[string][]byte // patch/<name> → content
 }
 
-// Write tar.gz-be írja a sessiont. A symlinkeket és speciális fájlokat kihagyja,
-// mert a célgépen nem lennének értelmezhetők (és zip-slip veszélyesek).
+// Write writes the session as tar.gz. Symlinks and special files are skipped,
+// because they would be meaningless on the target machine (and are zip-slip hazards).
 func Write(w io.Writer, f session.File, opt Options) error {
 	gz := gzip.NewWriter(w)
 	tw := tar.NewWriter(gz)
@@ -92,8 +92,8 @@ func addFile(tw *tar.Writer, src, name string) error {
 	if err := tw.WriteHeader(hdr); err != nil {
 		return err
 	}
-	// Pontosan a fejlécben megadott méretet másoljuk: ha a fájl közben nő (fut a Claude),
-	// a tar akkor is konzisztens marad.
+	// Copy exactly the size given in the header: if the file grows meanwhile (Claude is running),
+	// the tar stays consistent.
 	_, err = io.CopyN(tw, fh, st.Size())
 	return err
 }

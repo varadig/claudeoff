@@ -1,4 +1,4 @@
-// Package store a szerver SQLite adatbázisa és blob-tára.
+// Package store is the server's SQLite database and blob store.
 package store
 
 import (
@@ -10,20 +10,20 @@ import (
 	"path/filepath"
 	"time"
 
-	_ "modernc.org/sqlite" // tiszta Go driver: nincs cgo, keresztfordítható
+	_ "modernc.org/sqlite" // pure Go driver: no cgo, cross-compiles
 )
 
-// ErrNotFound: a keresett rekord nem létezik.
+// ErrNotFound: the requested record does not exist.
 var ErrNotFound = errors.New("nem található")
 
-// Store az adatbázis és a blob-tár.
+// Store is the database and the blob store.
 type Store struct {
 	db    *sql.DB
 	Blobs *Blobs
 	now   func() time.Time
 }
 
-// Open megnyitja (szükség esetén létrehozza) a data könyvtárat, és lefuttatja a migrációkat.
+// Open opens (creating if needed) the data directory and runs the migrations.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
@@ -32,8 +32,8 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	// _txlock=immediate: az írási tranzakció rögtön zárol, így nincs „database is locked”
-	// a read→write zárolás-emelésnél párhuzamos kéréseknél.
+	// _txlock=immediate: a write transaction locks right away, so there is no "database is locked"
+	// on read→write lock upgrades with concurrent requests.
 	dsn := "file:" + filepath.ToSlash(filepath.Join(dataDir, "claudeoff.db")) +
 		"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
@@ -48,7 +48,7 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 	return s, nil
 }
 
-// Close lezárja az adatbázist.
+// Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) tx(ctx context.Context, fn func(*sql.Tx) error) error {

@@ -1,5 +1,5 @@
-// Package version tartalmazza a build-időben beállított verziót.
+// Package version holds the version set at build time.
 package version
 
-// Version értékét a Makefile állítja be -ldflags -X kapcsolóval.
+// Version is set by the Makefile via -ldflags -X.
 var Version = "dev"

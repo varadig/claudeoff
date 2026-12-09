@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// gitEnv elszigeteli a teszteket a felhasználó git-konfigjától.
+// gitEnv isolates the tests from the user's git config.
 func gitEnv(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -23,7 +23,7 @@ func gitEnv(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_EMAIL", "teszt@example.invalid")
 }
 
-// runGit egy git parancsot futtat a tesztben.
+// runGit runs a git command in the test.
 func runGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
@@ -95,7 +95,7 @@ func TestCollectWithUpstream(t *testing.T) {
 		t.Errorf("Root/ProjectKey üres: %+v", i)
 	}
 
-	// GitHub remote-ra állítva a tracking-adat helyben megmarad (nincs hálózati hívás).
+	// With the remote set to GitHub, the tracking data stays local (no network call).
 	runGit(t, work, "remote", "set-url", "origin", "https://tok@github.com/Demo/Sample.git")
 	writeFile(t, filepath.Join(work, "a.txt"), "2")
 	runGit(t, work, "commit", "-q", "-am", "második")
@@ -109,7 +109,7 @@ func TestCollectWithUpstream(t *testing.T) {
 	if i.Ahead != 1 {
 		t.Errorf("Ahead=%d, want 1", i.Ahead)
 	}
-	if i.DirtyCount != 2 { // átnevezés + untracked
+	if i.DirtyCount != 2 { // rename + untracked
 		t.Errorf("DirtyCount=%d, want 2", i.DirtyCount)
 	}
 

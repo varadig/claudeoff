@@ -11,13 +11,13 @@ import (
 	"github.com/varadig/claudeoff/internal/version"
 )
 
-// Options a szerver korlátai.
+// Options are the server's limits.
 type Options struct {
-	MaxUploadBytes  int64 // a bundle mérethatára
-	MaxUnpackedSize int64 // a kibontott tartalom határa (gzip-bomba ellen)
+	MaxUploadBytes  int64 // size limit of the bundle
+	MaxUnpackedSize int64 // limit of the unpacked content (against gzip bombs)
 }
 
-// Server az API handlerei.
+// Server holds the API handlers.
 type Server struct {
 	store   *store.Store
 	log     *slog.Logger
@@ -25,13 +25,13 @@ type Server struct {
 	started time.Time
 }
 
-// New összerakja a szervert.
+// New assembles the server.
 func New(st *store.Store, log *slog.Logger, opt Options) *Server {
 	return &Server{store: st, log: log, opt: opt, started: time.Now()}
 }
 
-// Handler a teljes HTTP handler: LAN-szűrő → naplózás → útvonalak.
-// A dashboard (4. fázis) a dashboard paraméteren keresztül kerül be; nil esetén egy helykitöltő.
+// Handler is the full HTTP handler: LAN filter → logging → routes.
+// The dashboard (phase 4) is plugged in through the dashboard parameter; nil means a placeholder.
 func (s *Server) Handler(dashboard http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
@@ -80,12 +80,12 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-// logRequests csak metaadatot naplóz: a query stringet (keresőszöveg) és a törzset nem.
+// logRequests logs metadata only: not the query string (search text) and not the body.
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		// A hitelesítés egy belső handlerben történik; a gépnevet ezen a mutatón át kapjuk vissza.
+		// Authentication happens in an inner handler; the device name comes back through this pointer.
 		var device string
 		next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), logNameKey, &device)))
 		s.log.Info("kérés", "method", r.Method, "path", r.URL.Path, "status", sw.status,

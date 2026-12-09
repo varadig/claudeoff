@@ -22,7 +22,7 @@ func TestEncodeCwd(t *testing.T) {
 		{"windows szóköz, ékezet, pont", `C:\Users\Gábor\Saját mappa\proj.v2`, "C--Users-G-bor-Saj-t-mappa-proj-v2"},
 		{"windows kisbetűs meghajtó", `d:\work\x`, "d--work-x"},
 		{"UNC", `\\nas\share\proj`, "--nas-share-proj"},
-		// Valós Claude Code kimenet (2.1.329), lásd docs/session-format.md.
+		// Real Claude Code output (2.1.329), see docs/session-format.md.
 		{"hosszú: csonkolás + hash", long,
 			"-private-tmp-claude-502--Users-varadig-Develop-ClaudeHandoff-f36ae043-d7d6-4b94-a5dc-d8c08ee522e3-scratchpad-encprobe-hosszuhosszuhosszuhosszuhosszuhosszuhosszuhosszuhosszuhosszuhosszuhosszuhosszuhoss-wlbgd"},
 	}

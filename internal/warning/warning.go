@@ -1,4 +1,4 @@
-// Package warning a handoffhoz tartozó figyelmeztetéseket állítja elő (CLI, szerver és dashboard közös kódjai).
+// Package warning produces the warnings attached to a handoff (shared codes for CLI, server and dashboard).
 package warning
 
 import (
@@ -7,7 +7,7 @@ import (
 	"github.com/varadig/claudeoff/internal/gitinfo"
 )
 
-// Code egy figyelmeztetés stabil azonosítója (a szerver ezt tárolja, a dashboard erre szűr).
+// Code is a warning's stable identifier (the server stores it, the dashboard filters on it).
 type Code string
 
 const (
@@ -19,14 +19,14 @@ const (
 	VersionMismatch Code = "VERSION_MISMATCH"
 )
 
-// Warning egy figyelmeztetés: mi a gond és mit tegyen a felhasználó.
+// Warning is a warning: what the problem is and what the user should do.
 type Warning struct {
 	Code    Code   `json:"code"`
 	Message string `json:"message"`
 	Hint    string `json:"hint"`
 }
 
-// Blocking igaz azokra, amelyeknél a push megerősítést kér (spec 4.2/4).
+// Blocking is true for the ones where push asks for confirmation (spec 4.2/4).
 func (w Warning) Blocking() bool {
 	switch w.Code {
 	case NoGit, NoGitHubRemote, DirtyTree, Unpushed:
@@ -35,7 +35,7 @@ func (w Warning) Blocking() bool {
 	return false
 }
 
-// FromGit a git-állapotból képzett figyelmeztetések, súlyosság szerinti sorrendben.
+// FromGit returns the warnings derived from the git state, ordered by severity.
 func FromGit(i gitinfo.Info) []Warning {
 	if !i.IsRepo {
 		return []Warning{{
@@ -82,15 +82,15 @@ func unpushed(i gitinfo.Info) (Warning, bool) {
 	return Warning{}, false
 }
 
-// Active a futó sessionre figyelmeztet.
+// Active warns about a running session.
 func Active(reason string) Warning {
 	return Warning{Code: SessionActive,
 		Message: "A session valószínűleg még fut (" + reason + "): a feltöltött állapot hiányos lehet.",
 		Hint:    "Lépj ki a Claude Code-ból (/exit), majd próbáld újra."}
 }
 
-// Version a forrás- és célgép Claude Code verziójának eltérésére figyelmeztet; egyezés vagy
-// ismeretlen verzió esetén nil.
+// Version warns about a Claude Code version difference between source and target; nil when
+// equal or unknown.
 func Version(source, target string) *Warning {
 	if source == "" || target == "" || source == target {
 		return nil

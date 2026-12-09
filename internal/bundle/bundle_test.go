@@ -84,7 +84,7 @@ func TestValidateRejectsMalicious(t *testing.T) {
 			if _, err := Validate(bytes.NewReader(data), sid, 1<<20); err == nil {
 				t.Error("Validate: hibát várunk")
 			}
-			// Az Extract maga is véd (nem csak a Validate), és semmit nem ír a staging mappán kívülre.
+			// Extract itself also protects (not only Validate) and writes nothing outside the staging dir.
 			parent := t.TempDir()
 			stg := filepath.Join(parent, "stg")
 			os.Mkdir(stg, 0o700)

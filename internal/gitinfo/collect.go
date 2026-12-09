@@ -12,32 +12,32 @@ import (
 	"strings"
 )
 
-// ErrNoGitBinary: a git nincs telepítve, így az állapot nem állapítható meg.
+// ErrNoGitBinary: git is not installed, so the state cannot be determined.
 var ErrNoGitBinary = errors.New("a git nincs telepítve vagy nincs a PATH-on")
 
-// Info egy munkakönyvtár git-állapota.
+// Info is the git state of a working directory.
 type Info struct {
 	IsRepo       bool   `json:"is_repo"`
 	Root         string `json:"root,omitempty"`
-	ProjectKey   string `json:"project_key"` // normalizált origin, különben a mappa neve
+	ProjectKey   string `json:"project_key"` // normalized origin, otherwise the directory name
 	RemoteURL    string `json:"remote_url,omitempty"`
 	IsGitHub     bool   `json:"is_github"`
 	Branch       string `json:"branch,omitempty"`
 	Detached     bool   `json:"detached,omitempty"`
 	Commit       string `json:"commit,omitempty"`
 	HasCommits   bool   `json:"has_commits"`
-	DirtyCount   int    `json:"dirty_count"` // módosított + új (nem ignorált) fájlok
+	DirtyCount   int    `json:"dirty_count"` // modified + new (not ignored) files
 	Upstream     string `json:"upstream,omitempty"`
 	UpstreamGone bool   `json:"upstream_gone,omitempty"`
 	Ahead        int    `json:"ahead"`
 	Behind       int    `json:"behind"`
 }
 
-// Dirty igaz, ha van commitolatlan változás.
+// Dirty is true if there are uncommitted changes.
 func (i Info) Dirty() bool { return i.DirtyCount > 0 }
 
-// Collect a dir git-állapotát gyűjti. Nem repo → IsRepo=false, nem hiba.
-// Hálózatot nem használ (nincs fetch), az ahead/behind a helyi remote-tracking ághoz képest értendő.
+// Collect gathers the git state of dir. Not a repo → IsRepo=false, not an error.
+// It uses no network (no fetch); ahead/behind is relative to the local remote-tracking branch.
 func Collect(ctx context.Context, dir string) (Info, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return Info{}, ErrNoGitBinary
@@ -47,7 +47,7 @@ func Collect(ctx context.Context, dir string) (Info, error) {
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			return info, nil // nem git repo
+			return info, nil // not a git repo
 		}
 		return info, err
 	}
@@ -71,7 +71,7 @@ func Collect(ctx context.Context, dir string) (Info, error) {
 	return info, nil
 }
 
-// parseStatus a `git status --porcelain=v2 --branch -z` kimenetét értelmezi.
+// parseStatus parses the output of `git status --porcelain=v2 --branch -z`.
 func parseStatus(out []byte, info *Info) {
 	recs := bytes.Split(out, []byte{0})
 	hasAB := false
@@ -106,7 +106,7 @@ func parseStatus(out []byte, info *Info) {
 		case strings.HasPrefix(rec, "#"):
 		case strings.HasPrefix(rec, "2 "):
 			info.DirtyCount++
-			i++ // átnevezésnél a következő NUL-mező az eredeti útvonal
+			i++ // for a rename the next NUL field is the original path
 		case rec[0] == '1' || rec[0] == 'u' || rec[0] == '?':
 			info.DirtyCount++
 		}
@@ -116,7 +116,7 @@ func parseStatus(out []byte, info *Info) {
 
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	// GIT_OPTIONAL_LOCKS=0: a status ne írjon index-lockot, mert a Claude Code épp dolgozhat a repóban.
+	// GIT_OPTIONAL_LOCKS=0: status must not write an index lock, because Claude Code may be working in the repo.
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
 	return cmd.Output()
 }

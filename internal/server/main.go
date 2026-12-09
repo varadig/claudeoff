@@ -32,7 +32,7 @@ Használat:
   claudeoffd version
 `
 
-// Main a claudeoffd belépési pontja; a visszatérési érték az exit kód.
+// Main is the claudeoffd entry point; the return value is the exit code.
 func Main(args []string, stdout, stderr io.Writer) int {
 	cmd := "serve"
 	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
@@ -59,8 +59,8 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// loadFlags a közös --config / --data / --listen kapcsolókat dolgozza fel.
-// Elsőbbség: flag > env > konfigfájl > alapérték.
+// loadFlags processes the shared --config / --data / --listen flags.
+// Precedence: flag > env > config file > default.
 func loadFlags(name string, args []string) (Config, *flag.FlagSet, error) {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	cfgPath := fs.String("config", "", "konfigfájl (alap: "+DefaultConfigPath+", ha létezik)")
@@ -122,7 +122,7 @@ func serve(args []string, stderr io.Writer) error {
 		Handler:           srv.Handler(dash.Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
-		// Nincs ReadTimeout/WriteTimeout: egy több száz MB-os csomag lassabb Wi-Fin is átmenjen.
+		// No ReadTimeout/WriteTimeout: a bundle of several hundred MB must get through slower Wi-Fi too.
 	}
 	log.Info("claudeoffd indul", "version", version.Version, "listen", ln.Addr().String(), "data", c.DataDir)
 	errc := make(chan error, 1)
@@ -146,7 +146,7 @@ func device(args []string, stdout io.Writer) error {
 		return errors.New("hiányzó alparancs: device add|revoke|list")
 	}
 	sub, rest := args[0], args[1:]
-	// A név a flagek előtt és után is állhat.
+	// The name may come before or after the flags.
 	var name string
 	if len(rest) > 0 && len(rest[0]) > 0 && rest[0][0] != '-' {
 		name, rest = rest[0], rest[1:]

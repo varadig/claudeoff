@@ -14,14 +14,14 @@ import (
 
 var codeRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)
 
-// Mezőhosszak: a kliens már rövidít, itt csak a védekező felső korlát van.
+// Field lengths: the client already shortens them; this is only a defensive upper bound.
 const (
 	maxShort = 256
 	maxText  = 2000
 	maxPath  = 4096
 )
 
-// sanitizeMeta ellenőrzi a kötelező mezőket és levágja a túl hosszú szövegeket.
+// sanitizeMeta checks the required fields and truncates overly long texts.
 func sanitizeMeta(m *protocol.HandoffMeta) error {
 	if !session.ValidID(m.SessionID) {
 		return fmt.Errorf("érvénytelen session_id")

@@ -8,7 +8,7 @@ import (
 	"github.com/varadig/claudeoff/internal/protocol"
 )
 
-// Figyelmeztetés-kódok rövid magyar címkéje és súlyossága (badge színe).
+// Short Hungarian labels of the warning codes and their severity (badge color).
 var warnLabels = map[string]string{
 	"NO_GIT":           "Nincs git repó",
 	"NO_GITHUB_REMOTE": "Nincs GitHub repó",

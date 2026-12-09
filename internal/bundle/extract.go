@@ -11,17 +11,17 @@ import (
 	"strings"
 )
 
-// Extracted a kibontott csomag részei egy ideiglenes (staging) mappában.
+// Extracted holds the parts of an unpacked bundle in a temporary (staging) directory.
 type Extracted struct {
-	Root       string // staging gyökér
+	Root       string // staging root
 	JSONL      string // <Root>/session/<id>.jsonl
-	AuxDir     string // <Root>/session/<id>, "" ha nincs
-	HistoryDir string // <Root>/history/<id>, "" ha nincs
-	PatchDir   string // <Root>/patch, "" ha nincs
+	AuxDir     string // <Root>/session/<id>, "" if absent
+	HistoryDir string // <Root>/history/<id>, "" if absent
+	PatchDir   string // <Root>/patch, "" if absent
 }
 
-// Extract a staging mappába bontja a csomagot. Minden bejegyzést a classify ellenőriz
-// (zip-slip védelem), és a végső útvonalnak is a staging alatt kell lennie.
+// Extract unpacks the bundle into the staging directory. Every entry is checked by classify
+// (zip-slip protection), and the final path must also lie under the staging directory.
 func Extract(r io.Reader, sessionID, staging string, maxUncompressed int64) (Extracted, error) {
 	ex := Extracted{Root: staging}
 	gz, err := gzip.NewReader(r)

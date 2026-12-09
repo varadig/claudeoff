@@ -1,4 +1,4 @@
-// Package web a claudeoffd dashboardja: szerveroldali html/template + beágyazott statikus fájlok.
+// Package web is the claudeoffd dashboard: server-side html/template + embedded static files.
 package web
 
 import (
@@ -18,15 +18,15 @@ import (
 //go:embed templates/*.html static/*
 var assets embed.FS
 
-// Dashboard a webes felület.
+// Dashboard is the web UI.
 type Dashboard struct {
 	store     *store.Store
 	log       *slog.Logger
 	tmpl      map[string]*template.Template
-	downloads string // a CLI binárisok mappája (a deploy script tölti fel); "" = nincs
+	downloads string // directory of the CLI binaries (uploaded by the deploy script); "" = none
 }
 
-// New összeállítja a dashboardot.
+// New assembles the dashboard.
 func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error) {
 	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}, downloads: downloads}
 	for _, page := range []string{"list", "detail", "projects", "devices", "error"} {
@@ -39,7 +39,7 @@ func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error
 	return d, nil
 }
 
-// Handler az útvonalak; a LAN-szűrőt és a naplózást a hívó (api.Server) teszi köré.
+// Handler returns the routes; the caller (api.Server) wraps them with the LAN filter and logging.
 func (d *Dashboard) Handler() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(assets, "static")
@@ -56,7 +56,7 @@ func (d *Dashboard) Handler() http.Handler {
 	return securityHeaders(mux)
 }
 
-// securityHeaders: csak saját forrásból töltünk scriptet/stílust, keretbe nem ágyazható.
+// securityHeaders: scripts/styles load only from our own origin, and the page cannot be framed.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -70,7 +70,7 @@ func securityHeaders(next http.Handler) http.Handler {
 
 const csrfCookie = "claudeoff_csrf"
 
-// csrfToken double-submit token: HttpOnly + SameSite=Strict cookie, és ugyanez az űrlapban.
+// csrfToken is a double-submit token: an HttpOnly + SameSite=Strict cookie, and the same value in the form.
 func csrfToken(w http.ResponseWriter, r *http.Request) string {
 	if c, err := r.Cookie(csrfCookie); err == nil && len(c.Value) >= 32 {
 		return c.Value

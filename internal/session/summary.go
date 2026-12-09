@@ -9,24 +9,24 @@ import (
 	"unicode/utf8"
 )
 
-// Summary a sessionből kinyert metaadat. Hiányzó mező nem hiba, csak üres érték.
+// Summary is the metadata extracted from a session. A missing field is not an error, just an empty value.
 type Summary struct {
 	SessionID        string
-	Cwd              string // az első sor cwd-je (a projekt gyökere)
+	Cwd              string // the first line's cwd (the project root)
 	LastCwd          string
-	RelocatedCwd     string // az utolsó `relocated` sor célja (a Claude Code saját áthelyezése)
-	GitBranch        string // az utolsó ismert érték
-	ClaudeVersion    string // az utolsó ismert érték
+	RelocatedCwd     string // target of the last `relocated` line (Claude Code's own relocation)
+	GitBranch        string // the last known value
+	ClaudeVersion    string // the last known value
 	FirstTS          time.Time
-	LastTS           time.Time // „mikori állapot”: a legkésőbbi timestamp
+	LastTS           time.Time // "state as of": the latest timestamp
 	Title            string
 	TitleSource      string // custom-title | ai-title | first-prompt
 	FirstPrompt      string
 	LastUserMsg      string
 	LastAssistantMsg string
-	MsgCount         int // nem-sidechain user + assistant sorok
+	MsgCount         int // non-sidechain user + assistant lines
 	Lines            int
-	BadLines         int // nem parse-olható sorok (változatlanul maradnak)
+	BadLines         int // unparseable lines (left unchanged)
 }
 
 const (
@@ -34,7 +34,7 @@ const (
 	excerptMaxRunes = 300
 )
 
-// record csak az általunk használt mezőket írja le; minden más mezőt figyelmen kívül hagy.
+// record describes only the fields we use; every other field is ignored.
 type record struct {
 	Type             string          `json:"type"`
 	SessionID        string          `json:"sessionId"`
@@ -54,7 +54,7 @@ type record struct {
 	RelocatedCwd string `json:"relocatedCwd"`
 }
 
-// ProjectCwd a session projektgyökere: az áthelyezés célja, ha volt, különben az első cwd.
+// ProjectCwd is the session's project root: the relocation target if there was one, otherwise the first cwd.
 func (s Summary) ProjectCwd() string {
 	if s.RelocatedCwd != "" {
 		return s.RelocatedCwd
@@ -62,7 +62,7 @@ func (s Summary) ProjectCwd() string {
 	return s.Cwd
 }
 
-// SummarizeFile összefoglalja a session-fájlt, a custom-title.json-t is figyelembe véve.
+// SummarizeFile summarizes the session file, taking custom-title.json into account too.
 func SummarizeFile(f File) (Summary, error) {
 	fh, err := os.Open(f.JSONL)
 	if err != nil {
@@ -84,7 +84,7 @@ func SummarizeFile(f File) (Summary, error) {
 	return s, nil
 }
 
-// Summarize toleránsan végigolvassa a JSONL-t.
+// Summarize reads through the JSONL tolerantly.
 func Summarize(r io.Reader) (Summary, error) {
 	var s Summary
 	var customTitle, aiTitle string
@@ -171,8 +171,8 @@ func (s *Summary) apply(rec *record) {
 	}
 }
 
-// userPrompt a valódi, ember által írt prompt szövege; rendszer-injektált, tool-eredmény
-// és <tag>-gel kezdődő (parancs, értesítés) üzenetnél "".
+// userPrompt is the text of a real, human-written prompt; "" for system-injected, tool-result
+// and <tag>-prefixed (command, notification) messages.
 func userPrompt(rec *record) string {
 	hasToolResult := len(rec.ToolUseResult) > 0 && string(rec.ToolUseResult) != "null"
 	if rec.IsMeta || rec.IsCompactSummary || hasToolResult {
@@ -185,7 +185,7 @@ func userPrompt(rec *record) string {
 	return t
 }
 
-// contentText a message.content szöveges részeit adja: string, vagy a lista "text" elemei.
+// contentText returns the text parts of message.content: a string, or the list's "text" items.
 func contentText(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
@@ -210,7 +210,7 @@ func contentText(raw json.RawMessage) string {
 	return strings.Join(parts, "\n")
 }
 
-// excerpt egysorossá teszi a szöveget és rövidíti.
+// excerpt makes the text single-line and shortens it.
 func excerpt(s string, max int) string {
 	return truncateRunes(strings.Join(strings.Fields(s), " "), max)
 }

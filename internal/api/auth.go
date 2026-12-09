@@ -17,14 +17,14 @@ const (
 	logNameKey
 )
 
-// deviceFrom a hitelesített gép a kérés kontextusából.
+// deviceFrom returns the authenticated device from the request context.
 func deviceFrom(ctx context.Context) protocol.Device {
 	d, _ := ctx.Value(deviceKey).(protocol.Device)
 	return d
 }
 
-// requireDevice Bearer tokent kér; visszavont vagy ismeretlen token → 401.
-// A tokent soha nem naplózzuk.
+// requireDevice requires a Bearer token; a revoked or unknown token → 401.
+// The token is never logged.
 func (s *Server) requireDevice(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

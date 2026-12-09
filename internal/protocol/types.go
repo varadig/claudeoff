@@ -1,4 +1,4 @@
-// Package protocol a CLI és a szerver közötti JSON-üzenetek típusai (/api/v1).
+// Package protocol defines the JSON message types between the CLI and the server (/api/v1).
 package protocol
 
 import (
@@ -8,15 +8,15 @@ import (
 	"github.com/varadig/claudeoff/internal/warning"
 )
 
-// APIVersion: inkompatibilis változásnál nő; a CLI ezt veti össze a health válasszal.
+// APIVersion grows on incompatible changes; the CLI compares it with the health response.
 const APIVersion = 1
 
-// Fejlécek.
+// Headers.
 const (
 	HeaderSHA256 = "X-Content-SHA256"
 )
 
-// Handoff státuszok.
+// Handoff statuses.
 const (
 	StatusWaiting    = "waiting"
 	StatusPicked     = "picked"
@@ -24,7 +24,7 @@ const (
 	StatusArchived   = "archived"
 )
 
-// HandoffMeta a push multipart `meta` része.
+// HandoffMeta is the `meta` part of the push multipart request.
 type HandoffMeta struct {
 	SessionID        string            `json:"session_id"`
 	Cwd              string            `json:"cwd"`
@@ -47,7 +47,7 @@ type HandoffMeta struct {
 	BundleSize       int64             `json:"bundle_size"`
 }
 
-// Project egy projekt (normalizált remote vagy mappanév alapján).
+// Project is a project (based on the normalized remote or the directory name).
 type Project struct {
 	Key         string `json:"key"`
 	DisplayName string `json:"display_name"`
@@ -55,7 +55,7 @@ type Project struct {
 	IsGitHub    bool   `json:"is_github"`
 }
 
-// Device egy regisztrált gép. A token soha nem szerepel benne.
+// Device is a registered machine. It never contains the token.
 type Device struct {
 	ID         int64      `json:"id"`
 	Name       string     `json:"name"`
@@ -66,14 +66,14 @@ type Device struct {
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 }
 
-// Pickup egy átvétel.
+// Pickup is a pickup.
 type Pickup struct {
 	Device    string    `json:"device"`
 	PickedAt  time.Time `json:"picked_at"`
 	TargetCwd string    `json:"target_cwd"`
 }
 
-// Handoff a szerver által tárolt handoff.
+// Handoff is a handoff stored by the server.
 type Handoff struct {
 	ID               string            `json:"id"`
 	SessionID        string            `json:"session_id"`
@@ -101,34 +101,34 @@ type Handoff struct {
 	Pickups          []Pickup          `json:"pickups"`
 }
 
-// HandoffList a lista válasz; NextCursor üres, ha nincs több.
+// HandoffList is the list response; NextCursor is empty when there are no more.
 type HandoffList struct {
 	Handoffs   []Handoff `json:"handoffs"`
 	NextCursor string    `json:"next_cursor,omitempty"`
 }
 
-// CreateResponse a push válasza.
+// CreateResponse is the push response.
 type CreateResponse struct {
 	ID         string            `json:"id"`
 	Superseded []string          `json:"superseded,omitempty"`
 	Warnings   []warning.Warning `json:"warnings"`
 }
 
-// PickupRequest az átvétel rögzítése.
+// PickupRequest records a pickup.
 type PickupRequest struct {
 	TargetCwd string `json:"target_cwd"`
 	OS        string `json:"os,omitempty"`
 	Arch      string `json:"arch,omitempty"`
 }
 
-// Health az /api/v1/health válasza.
+// Health is the response of /api/v1/health.
 type Health struct {
 	Version    string `json:"version"`
 	APIVersion int    `json:"api_version"`
 	UptimeSec  int64  `json:"uptime_sec"`
 }
 
-// Error minden hibaválasz törzse.
+// Error is the body of every error response.
 type Error struct {
 	Error string `json:"error"`
 }

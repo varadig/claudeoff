@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// TestRealSessions a gépen lévő valódi sessionökön fut, csak CLAUDEOFF_REAL=1 esetén.
-// Tartalmat nem ír ki, csak darabszámokat és azt, hogy a kódolás egyezik-e a mappanévvel.
+// TestRealSessions runs on the real sessions on this machine, only with CLAUDEOFF_REAL=1.
+// It prints no content, only counts and whether the encoding matches the directory name.
 func TestRealSessions(t *testing.T) {
 	if os.Getenv("CLAUDEOFF_REAL") != "1" {
 		t.Skip("CLAUDEOFF_REAL=1 kell hozzá")
@@ -34,7 +34,7 @@ func TestRealSessions(t *testing.T) {
 				noTitle++
 			}
 			if s.ProjectCwd() != "" {
-				// Átmásolt (pl. Windowsról hozott) sessionnél a cwd nem a mappanévhez tartozik.
+				// For a copied session (e.g. brought from Windows) the cwd does not belong to the directory name.
 				if EncodeCwd(s.ProjectCwd()) == filepath.Base(d) {
 					encMatch++
 				} else {

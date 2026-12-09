@@ -7,7 +7,7 @@ import (
 
 var shaRe = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 
-// HasCommit igaz, ha a commit megvan a helyi repóban (fetch nélkül).
+// HasCommit is true if the commit exists in the local repo (without fetching).
 func HasCommit(ctx context.Context, dir, sha string) bool {
 	if !shaRe.MatchString(sha) {
 		return false
@@ -16,7 +16,7 @@ func HasCommit(ctx context.Context, dir, sha string) bool {
 	return err == nil
 }
 
-// IsAncestor igaz, ha a az b őse (vagy azonos vele).
+// IsAncestor is true if a is an ancestor of b (or the same commit).
 func IsAncestor(ctx context.Context, dir, a, b string) bool {
 	if !shaRe.MatchString(a) || !shaRe.MatchString(b) {
 		return false

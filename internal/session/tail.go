@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Message az előnézethez kinyert üzenet: csak szöveg és a tool hívások neve.
+// Message is a message extracted for the preview: only text and the names of tool calls.
 type Message struct {
 	Role      string // user | assistant
 	Time      time.Time
@@ -17,8 +17,8 @@ type Message struct {
 
 const previewMaxRunes = 1500
 
-// Tail a session utolsó n „látható” üzenete: valódi user promptok és asszisztens válaszok
-// (szöveg és/vagy tool hívás). Tool-eredmények, meta és sidechain sorok kimaradnak.
+// Tail returns the session's last n "visible" messages: real user prompts and assistant replies
+// (text and/or tool calls). Tool results, meta and sidechain lines are skipped.
 func Tail(r io.Reader, n int) ([]Message, error) {
 	ring := make([]Message, 0, n)
 	err := ForEachLine(r, func(raw []byte) error {
@@ -45,7 +45,7 @@ func Tail(r io.Reader, n int) ([]Message, error) {
 			return nil
 		}
 		m.Text = truncateRunes(m.Text, previewMaxRunes)
-		// Egymást követő asszisztens-sorokat (egy válasz több blokkban) összevonjuk.
+		// Consecutive assistant lines (one reply in several blocks) are merged.
 		if k := len(ring); k > 0 && m.Role == "assistant" && ring[k-1].Role == "assistant" {
 			prev := &ring[k-1]
 			if m.Text != "" {

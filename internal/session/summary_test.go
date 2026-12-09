@@ -84,7 +84,7 @@ func TestSummarizeFallbacks(t *testing.T) {
 	if !s.LastTS.IsZero() {
 		t.Errorf("hibás timestamp nem számíthat")
 	}
-	// Teljesen üres / rossz típusú mezők sem hibát okoznak.
+	// Fields that are entirely empty / of the wrong type do not cause errors either.
 	if _, err := Summarize(strings.NewReader(`{"type":5,"cwd":["x"]}` + "\n\n[]\nnull\n")); err != nil {
 		t.Fatal(err)
 	}

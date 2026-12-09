@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-// Golden teszt: a soronkénti olvasás bájtra pontosan visszaadja az eredetit,
-// beleértve a hibás sort, a CRLF-et és a sorvége nélküli utolsó sort.
+// Golden test: line-by-line reading returns the original byte-exactly,
+// including the broken line, CRLF and the last line without a terminator.
 func TestForEachLineRoundTrip(t *testing.T) {
-	huge := strings.Repeat("x", 300*1024) // nagyobb, mint a 64 KiB-os puffer
+	huge := strings.Repeat("x", 300*1024) // larger than the 64 KiB buffer
 	inputs := map[string][]byte{
 		"üres":          nil,
 		"egy sor":       []byte("{}\n"),

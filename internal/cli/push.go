@@ -57,7 +57,7 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	if err != nil {
 		return err
 	}
-	// Egy --session-nel megadott sessionnél a saját cwd-je a projekt, ha az itt létezik.
+	// For a session given with --session, its own cwd is the project, if it exists here.
 	if *sessionID != "" && *dir == "" {
 		if pc := sum.ProjectCwd(); pc != "" && isDir(pc) {
 			projectDir = pc
@@ -124,7 +124,7 @@ func cmdPush(ctx context.Context, ui *UI, args []string) error {
 	return nil
 }
 
-// pickSession: a projektmappa legutóbbi sessionje; ha több friss is van, interaktívan választhat.
+// pickSession: the project directory's latest session; if there are several recent ones, the user can choose interactively.
 func pickSession(ui *UI, home, projectDir, id string, latest bool) (session.File, error) {
 	if id != "" {
 		return session.Find(home, id)
@@ -140,7 +140,7 @@ func pickSession(ui *UI, home, projectDir, id string, latest bool) (session.File
 	if len(files) == 0 {
 		return session.File{}, fmt.Errorf("ehhez a mappához nincs Claude Code session (%s)", pdir)
 	}
-	// „Friss”: a legutóbbitól számított 24 órán belül módosult.
+	// "Recent": modified within 24 hours of the latest one.
 	var recent []session.File
 	for _, f := range files {
 		if files[0].ModTime.Sub(f.ModTime) < 24*time.Hour && len(recent) < 9 {
@@ -168,7 +168,7 @@ func pickSession(ui *UI, home, projectDir, id string, latest bool) (session.File
 	return recent[n-1], nil
 }
 
-// writeBundle ideiglenes fájlba írja a csomagot, közben sha256-ot számol.
+// writeBundle writes the bundle to a temp file while computing its sha256.
 func writeBundle(f session.File, opt bundle.Options) (path, sha string, size int64, err error) {
 	tmp, err := os.CreateTemp("", "claudeoff-*.tar.gz")
 	if err != nil {

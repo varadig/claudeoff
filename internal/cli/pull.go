@@ -65,8 +65,8 @@ func cmdResume(ctx context.Context, ui *UI, args []string) error {
 	return pull(ctx, ui, o)
 }
 
-// reorder a pozícionális argumentumot (handoff id) a flagek mögé teszi, hogy a
-// `pull <id> --resume` és a `pull --resume <id>` is működjön.
+// reorder moves the positional argument (handoff id) behind the flags, so that both
+// `pull <id> --resume` and `pull --resume <id>` work.
 func reorder(args []string) []string {
 	var flags, pos []string
 	for _, a := range args {
@@ -114,7 +114,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		return fmt.Errorf("ennek a handoffnak a csomagja már törölve van a szerverről (megőrzési idő)")
 	}
 
-	// A forrásgépen rögzített figyelmeztetések közül a kódra vonatkozók itt is számítanak.
+	// Of the warnings recorded on the source machine, those about the code still matter here.
 	var srcWarn []warning.Warning
 	for _, w := range h.Warnings {
 		switch w.Code {
@@ -139,7 +139,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		}
 	}
 
-	// Letöltés, sha256-ellenőrzés.
+	// Download, sha256 check.
 	tmp, err := os.CreateTemp("", "claudeoff-pull-*.tar.gz")
 	if err != nil {
 		return err
@@ -177,7 +177,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		return err
 	}
 
-	// A sessiont a célmappa saját (symlink-feloldott) útvonalához tartozó projektmappába tesszük.
+	// The session goes into the project directory of the target's own (symlink-resolved) path.
 	pdir := filepath.Join(session.ProjectsDir(home), session.EncodeCwd(target))
 	if existing, err := session.Find(home, h.SessionID); err == nil {
 		if existing.ProjectDir != pdir {
@@ -228,7 +228,7 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 	return cmd.Run()
 }
 
-// selectHandoff: id (teljes vagy legalább 4 karakteres prefix), --latest, vagy interaktív választás.
+// selectHandoff: id (full or a prefix of at least 4 characters), --latest, or interactive choice.
 func selectHandoff(ctx context.Context, ui *UI, api *client.API, o pullOpts) (protocol.Handoff, error) {
 	if session.ValidID(o.id) {
 		return api.Get(ctx, strings.ToLower(o.id))
@@ -293,8 +293,8 @@ func selectHandoff(ctx context.Context, ui *UI, api *client.API, o pullOpts) (pr
 	return api.Get(ctx, live[n-1].ID)
 }
 
-// resolveTarget a spec 4.3/2 sorrendje: --into > [paths] térkép > az aktuális repó, ha ugyanaz
-// a projekt > a forrásgép mappája, ha itt is az a projekt > kérdés.
+// resolveTarget follows spec 4.3/2: --into > [paths] map > the current repo if it is the same
+// project > the source machine's directory if it is the same project here > ask.
 func resolveTarget(ctx context.Context, ui *UI, cfg client.Config, h protocol.Handoff, o pullOpts, wd string, wdGit gitinfo.Info) (string, error) {
 	check := func(p string) (string, error) {
 		abs, err := filepath.Abs(expandHome(p))
@@ -340,7 +340,7 @@ func resolveTarget(ctx context.Context, ui *UI, cfg client.Config, h protocol.Ha
 	return t, nil
 }
 
-// gitAdvice a célmappa git-állapotát veti össze a handoffal; csak javasol, nem futtat semmit.
+// gitAdvice compares the target directory's git state with the handoff; it only suggests, never runs anything.
 func gitAdvice(ctx context.Context, ui *UI, h protocol.Handoff, target string) {
 	g, err := gitinfo.Collect(ctx, target)
 	if err != nil || !g.IsRepo {

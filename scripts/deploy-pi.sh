@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# claudeoffd telepítése / frissítése a Pi-re.
-# Használat: scripts/deploy-pi.sh [ssh-cél]   (alap: root@192.168.1.110)
-# Idempotens: első futáskor létrehozza a usert, a mappákat, a konfigot és a unitot;
-# később csak a binárist cseréli (a meglévő konfigot nem írja felül).
+# Install / update claudeoffd on the Pi.
+# Usage: scripts/deploy-pi.sh [ssh-target]   (default: root@192.168.1.110)
+# Idempotent: the first run creates the user, the directories, the config and the unit;
+# later runs only replace the binary (an existing config is never overwritten).
 set -euo pipefail
 
 TARGET="${1:-root@192.168.1.110}"
@@ -26,7 +26,7 @@ echo "==> fordítás: linux/$goarch${goarm:+ v$goarm} ($version)"
   -ldflags "-s -w -X github.com/varadig/claudeoff/internal/version.Version=$version" \
   -o "$out/claudeoffd" ./cmd/claudeoffd)
 
-# A CLI binárisai a dashboardról tölthetők le (Gépek oldal).
+# The CLI binaries can be downloaded from the dashboard (Devices page).
 mkdir -p "$out/downloads"
 for t in windows/amd64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
   os=${t%/*}; a=${t#*/}; ext=; [ "$os" = windows ] && ext=.exe
@@ -36,9 +36,9 @@ for t in windows/amd64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
     -o "$out/downloads/claudeoff-$os-$a$ext" ./cmd/claudeoff)
 done
 
-# A repóban lévő példány UTF-8 BOM-os (a Windows PowerShell 5.1 helyi futtatásához kell); a letölthető
-# példányból levágjuk, mert irm-mel letöltve a BOM a szöveg elejére kerülne, és a param blokk elé állna.
-# A kódolást ott a szerver Content-Type fejléce (charset=utf-8) jelzi.
+# The copy in the repo has a UTF-8 BOM (needed for running it locally on Windows PowerShell 5.1); it is
+# stripped from the downloadable copy, because when fetched with irm the BOM would land at the start of the text, before the param block.
+# There the encoding is declared by the server's Content-Type header (charset=utf-8).
 sed '1s/^\xEF\xBB\xBF//' "$ROOT/scripts/setup-windows.ps1" > "$out/downloads/setup-windows.ps1"
 
 echo "==> feltöltés: $TARGET"

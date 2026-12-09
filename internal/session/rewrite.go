@@ -8,16 +8,16 @@ import (
 	"strings"
 )
 
-// PathMapper a forrásgép projektgyökereit a célmappára képezi le.
+// PathMapper maps the source machine's project roots to the target directory.
 type PathMapper struct {
-	roots     []string // forrás gyökerek, hosszabb elöl (a legspecifikusabb nyer)
+	roots     []string // source roots, longest first (the most specific wins)
 	target    string
 	targetSep string
 	targetWin bool
 }
 
-// NewPathMapper: sources a forrásgép gyökerei (pl. a handoff cwd-je és a session első cwd-je),
-// target a célmappa, targetWindows a célgép útvonal-stílusa.
+// NewPathMapper: sources are the source machine's roots (e.g. the handoff cwd and the session's first cwd),
+// target is the target directory, targetWindows the target machine's path style.
 func NewPathMapper(sources []string, target string, targetWindows bool) *PathMapper {
 	m := &PathMapper{target: strings.TrimRight(target, `/\`), targetSep: "/", targetWin: targetWindows}
 	if targetWindows {
@@ -39,8 +39,8 @@ func isWinPath(p string) bool {
 	return len(p) >= 2 && p[1] == ':' || strings.HasPrefix(p, `\\`)
 }
 
-// Map a p útvonalat a célra képezi, ha valamelyik forrás gyökér alatt van; különben ok=false.
-// Windows-forrásnál a prefix-egyezés kis/nagybetű-érzéketlen (a fájlrendszer is az).
+// Map maps path p to the target if it lies under one of the source roots; otherwise ok=false.
+// For a Windows source the prefix match is case-insensitive (so is the file system).
 func (m *PathMapper) Map(p string) (string, bool) {
 	for _, root := range m.roots {
 		if len(p) < len(root) {
@@ -56,7 +56,7 @@ func (m *PathMapper) Map(p string) (string, bool) {
 		}
 		rest := p[len(root):]
 		if rest != "" && rest[0] != '/' && rest[0] != '\\' {
-			continue // pl. /x/proj vs /x/project: nem szegmenshatár
+			continue // e.g. /x/proj vs /x/project: not a segment boundary
 		}
 		rest = strings.TrimLeft(rest, `/\`)
 		if rest == "" {
@@ -71,10 +71,10 @@ func (m *PathMapper) Map(p string) (string, bool) {
 	return p, false
 }
 
-// RewriteLines soronként átírja az ismert útvonalmezőket (cwd, relocatedCwd, trackingPath,
-// backup.realParentDir, snapshot.trackedFileBackups kulcsai). A nem érintett sorok és a sorok
-// többi bájtja változatlan marad; nem parse-olható sor érintetlenül megy át.
-// Visszaadja az átírt sorok számát.
+// RewriteLines rewrites the known path fields line by line (cwd, relocatedCwd, trackingPath,
+// backup.realParentDir, the keys of snapshot.trackedFileBackups). Untouched lines and the rest
+// of each line's bytes stay unchanged; an unparseable line passes through as is.
+// It returns the number of rewritten lines.
 func RewriteLines(r io.Reader, w io.Writer, m *PathMapper) (int, error) {
 	changed := 0
 	err := ForEachLine(r, func(raw []byte) error {
@@ -130,7 +130,7 @@ func rewriteLine(line []byte, m *PathMapper) ([]byte, bool) {
 	})
 }
 
-// member egy objektum-tag nyers bájtpozíciókkal.
+// member is an object member with raw byte positions.
 type member struct {
 	key      string
 	rawKey   []byte
@@ -138,7 +138,7 @@ type member struct {
 	valEnd   int
 }
 
-// members a JSON objektum tagjait adja bájtpozíciókkal; nem objektum vagy hiba esetén nil.
+// members returns the members of a JSON object with byte positions; nil if not an object or on error.
 func members(obj []byte) []member {
 	dec := json.NewDecoder(bytes.NewReader(obj))
 	tok, err := dec.Token()
@@ -168,7 +168,7 @@ func members(obj []byte) []member {
 	return out
 }
 
-// editObject a megadott tagok értékét cseréli (hátulról előre, hogy a pozíciók érvényesek maradjanak).
+// editObject replaces the values of the given members (back to front, so positions stay valid).
 func editObject(obj []byte, fn func(key string, val []byte) ([]byte, bool)) ([]byte, bool) {
 	ms := members(obj)
 	if ms == nil {
@@ -203,7 +203,7 @@ func mapStringValue(val []byte, m *PathMapper) ([]byte, bool) {
 	return encodeString(ns), true
 }
 
-// mapObjectKeys az objektum kulcsait (útvonalak) képezi le; az értékek nyersen maradnak.
+// mapObjectKeys maps the object's keys (paths); the values stay raw.
 func mapObjectKeys(obj []byte, m *PathMapper) ([]byte, bool) {
 	ms := members(obj)
 	if ms == nil {

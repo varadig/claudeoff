@@ -10,16 +10,16 @@ import (
 	"syscall"
 )
 
-// checkDataOwner megakadályozza, hogy root-ként futtatott parancs (pl. device add) root
-// tulajdonú WAL/SHM fájlokat hozzon létre a szolgáltatás data könyvtárában, amitől a
-// claudeoff userrel futó szerver utána nem tudna írni.
+// checkDataOwner prevents a command run as root (e.g. device add) from creating root-owned
+// WAL/SHM files in the service's data directory, after which the server running as the
+// claudeoff user could no longer write.
 func checkDataOwner(dataDir string) error {
 	if os.Geteuid() != 0 {
 		return nil
 	}
 	st, err := os.Stat(dataDir)
 	if err != nil {
-		return nil // még nem létezik: az Open hozza létre
+		return nil // does not exist yet: Open will create it
 	}
 	sys, ok := st.Sys().(*syscall.Stat_t)
 	if !ok || sys.Uid == 0 {

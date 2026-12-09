@@ -27,8 +27,8 @@ func run(t *testing.T, args ...string) (int, string) {
 	return code, out.String()
 }
 
-// TestLoginPushListPull a teljes kör egy valódi (tesztben futó) szerver ellen, két külön
-// „géppel” (két Claude home), a felhasználó valódi ~/.claude-jához nem nyúlva.
+// TestLoginPushListPull is the full round trip against a real (in-test) server, with two separate
+// "machines" (two Claude homes), without touching the user's real ~/.claude.
 func TestLoginPushListPull(t *testing.T) {
 	st, err := store.Open(context.Background(), t.TempDir())
 	if err != nil {
@@ -44,7 +44,7 @@ func TestLoginPushListPull(t *testing.T) {
 	t.Setenv("CLAUDEOFF_CONFIG", filepath.Join(base, "config.toml"))
 	t.Setenv("NO_COLOR", "1")
 
-	// Forrás „gép”: egy nem-git projekt egy sessionnel.
+	// Source "machine": a non-git project with one session.
 	src := filepath.Join(base, "src proj")
 	srcHome := filepath.Join(base, "src-claude")
 	os.MkdirAll(src, 0o700)
@@ -74,7 +74,7 @@ func TestLoginPushListPull(t *testing.T) {
 		t.Errorf("list: %d %s", code, out)
 	}
 
-	// Cél „gép”: másik Claude home, másik mappa.
+	// Target "machine": another Claude home, another directory.
 	dst := filepath.Join(base, "cél")
 	os.MkdirAll(dst, 0o700)
 	dstReal, _ := filepath.EvalSymlinks(dst)
@@ -92,7 +92,7 @@ func TestLoginPushListPull(t *testing.T) {
 	if code, out := run(t, "list"); code != 0 || !strings.Contains(out, "átvéve: teszt-mac") {
 		t.Errorf("pickup után: %s", out)
 	}
-	// map + resume a projektkulccsal; a claude futtatása nélkül (--resume helyett pull).
+	// map + resume with the project key; without running claude (pull instead of --resume).
 	if code, out := run(t, "map", "src proj", dst); code != 0 {
 		t.Errorf("map: %s", out)
 	}

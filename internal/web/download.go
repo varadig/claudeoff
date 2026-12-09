@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// Csak ilyen nevű fájl tölthető le, így útvonal-manipuláció nem lehetséges.
+// Only files with such names can be downloaded, so path manipulation is impossible.
 var downloadRe = regexp.MustCompile(`^(?:claudeoff-(darwin|linux|windows)-(amd64|arm64)(?:\.exe)?|setup-windows\.ps1)$`)
 
-// Download egy letölthető CLI bináris.
+// Download is a downloadable CLI binary.
 type Download struct {
 	Name, OS, Arch string
 	Size           int64
@@ -60,7 +60,7 @@ func (d *Dashboard) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasSuffix(name, ".ps1") {
-		// Az `irm | iex` / scriptblock futtatáshoz szövegként, UTF-8 jelöléssel kell jönnie.
+		// For `irm | iex` / scriptblock execution it must arrive as text, marked as UTF-8.
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	} else {
 		w.Header().Set("Content-Type", "application/octet-stream")

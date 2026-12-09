@@ -1,4 +1,4 @@
-// Package gitinfo egy munkakönyvtár git-állapotát gyűjti (remote, branch, commit, dirty, ahead/behind).
+// Package gitinfo collects the git state of a working directory (remote, branch, commit, dirty, ahead/behind).
 package gitinfo
 
 import (
@@ -8,19 +8,19 @@ import (
 	"strings"
 )
 
-// scpLike: user@host:path (pl. git@github.com:owner/repo.git); a Windows-meghajtó (C:\) nem ilyen.
+// scpLike: user@host:path (e.g. git@github.com:owner/repo.git); a Windows drive (C:\) is not one.
 var scpLike = regexp.MustCompile(`^(?:([^@/]+)@)?([^:/\\]{2,}):(.+)$`)
 
-// Remote egy normalizált remote URL.
+// Remote is a normalized remote URL.
 type Remote struct {
-	Key      string // projektazonosító, pl. github.com/varadig/claudeoff
-	Host     string // kisbetűs host; helyi útvonalnál ""
+	Key      string // project identifier, e.g. github.com/varadig/claudeoff
+	Host     string // lowercase host; "" for a local path
 	IsGitHub bool
-	Safe     string // tárolható URL: jelszó/token nélkül
+	Safe     string // storable URL: without password/token
 }
 
-// ParseRemote normalizálja a remote URL-t. Hitelesítő adat (https://token@...) soha nem
-// kerül a Key vagy Safe mezőbe, mert ezek a szerverre és a dashboardra is felkerülnek.
+// ParseRemote normalizes the remote URL. Credentials (https://token@...) never end up
+// in Key or Safe, because those are sent to the server and shown on the dashboard.
 func ParseRemote(raw string) Remote {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -53,7 +53,7 @@ func ParseRemote(raw string) Remote {
 	p = path.Clean("/" + p)[1:]
 	r := Remote{Host: host, IsGitHub: isGitHubHost(host), Safe: safe}
 	if r.IsGitHub {
-		// A GitHub kis/nagybetű-érzéketlen; az ssh-aliasokat (github.com-work) is egy kulcsra hozzuk.
+		// GitHub is case-insensitive; ssh aliases (github.com-work) are mapped to the same key.
 		r.Key = "github.com/" + strings.ToLower(p)
 	} else {
 		r.Key = host + "/" + p
@@ -61,7 +61,7 @@ func ParseRemote(raw string) Remote {
 	return r
 }
 
-// localRemote helyi útvonal vagy file:// remote: nincs host, a kulcs maga az útvonal.
+// localRemote is a local path or file:// remote: there is no host, the key is the path itself.
 func localRemote(raw string) Remote {
 	local := strings.ReplaceAll(strings.TrimPrefix(raw, "file://"), `\`, "/")
 	return Remote{Key: strings.TrimSuffix(strings.TrimRight(local, "/"), ".git"), Safe: raw}

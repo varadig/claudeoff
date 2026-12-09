@@ -1,4 +1,4 @@
-// Package client a CLI oldali konfiguráció és API kliens.
+// Package client is the CLI-side configuration and API client.
 package client
 
 import (
@@ -13,16 +13,16 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// Config a CLI beállításai. A token titok: a fájl 0600, és soha nem naplózzuk.
+// Config is the CLI settings. The token is a secret: the file is 0600, and it is never logged.
 type Config struct {
 	Server     string            `toml:"server"`
 	Token      string            `toml:"token"`
 	DeviceName string            `toml:"device_name"`
-	Paths      map[string]string `toml:"paths"` // projekt kulcs → helyi mappa
+	Paths      map[string]string `toml:"paths"` // project key → local directory
 }
 
-// ConfigPath: Windows-on %APPDATA%\claudeoff\config.toml, máshol $XDG_CONFIG_HOME vagy
-// ~/.config/claudeoff/config.toml (macOS-en is, a spec szerint).
+// ConfigPath: %APPDATA%\claudeoff\config.toml on Windows, otherwise $XDG_CONFIG_HOME or
+// ~/.config/claudeoff/config.toml (on macOS too, per the spec).
 func ConfigPath() (string, error) {
 	if p := os.Getenv("CLAUDEOFF_CONFIG"); p != "" {
 		return p, nil
@@ -42,10 +42,10 @@ func ConfigPath() (string, error) {
 	return filepath.Join(home, ".config", "claudeoff", "config.toml"), nil
 }
 
-// ErrNoConfig: még nem volt login.
+// ErrNoConfig: there has been no login yet.
 var ErrNoConfig = errors.New("nincs beállítva szerver: futtasd előbb a `claudeoff login <url> <token>` parancsot")
 
-// LoadConfig betölti a konfigot.
+// LoadConfig loads the config.
 func LoadConfig(path string) (Config, error) {
 	var c Config
 	_, err := toml.DecodeFile(path, &c)
@@ -61,7 +61,7 @@ func LoadConfig(path string) (Config, error) {
 	return c, nil
 }
 
-// Save atomikusan, 0600 joggal írja ki a konfigot.
+// Save writes the config atomically with 0600 permissions.
 func (c Config) Save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err

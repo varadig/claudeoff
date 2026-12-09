@@ -37,7 +37,7 @@ func setup(t *testing.T) (http.Handler, *store.Store, string) {
 	t.Cleanup(func() { st.Close() })
 	dev, _, _ := st.AddDevice(ctx, "mac-intel")
 
-	// Valódi csomag a blob-tárban, hogy az előnézet is fusson.
+	// A real bundle in the blob store, so the preview runs too.
 	dir := t.TempDir()
 	jsonl := filepath.Join(dir, sid+".jsonl")
 	line := `{"type":"user","message":{"role":"user","content":"` + strings.ReplaceAll(xss, `"`, `\"`) + ` kérdés"},"timestamp":"2026-12-01T10:00:00.000Z"}` + "\n" +
@@ -171,7 +171,7 @@ func TestArchiveCSRF(t *testing.T) {
 	if hh, _ := st.Handoff(context.Background(), id); hh.Status != "archived" {
 		t.Errorf("státusz: %s", hh.Status)
 	}
-	// A részletek oldal HttpOnly + SameSite=Strict CSRF cookie-t ad.
+	// The detail page sets an HttpOnly + SameSite=Strict CSRF cookie.
 	w := get(h, "/h/"+id)
 	ck := w.Result().Cookies()
 	if len(ck) != 1 || !ck[0].HttpOnly || ck[0].SameSite != http.SameSiteStrictMode {

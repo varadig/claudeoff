@@ -18,8 +18,8 @@ import (
 
 const maxMetaBytes = 1 << 20
 
-// createHandoff: multipart, előbb a `meta` (JSON), utána a `bundle` (tar.gz) rész.
-// A bundle streamelve, sha256-tal ellenőrizve kerül a blob-tárba, nem a memóriába.
+// createHandoff: multipart, first the `meta` (JSON) part, then the `bundle` (tar.gz) part.
+// The bundle is streamed into the blob store, verified with sha256, never held in memory.
 func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, s.opt.MaxUploadBytes+maxMetaBytes+64*1024)
 	mr, err := r.MultipartReader()
@@ -86,7 +86,7 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	// Az előnézetet a háttérben számoljuk, hogy a dashboard részletek oldala azonnal betöltsön.
+	// The preview is computed in the background so the dashboard detail page loads instantly.
 	go func() {
 		if _, err := s.store.Preview(context.Background(), id); err != nil {
 			s.log.Warn("előnézet számítása sikertelen", "id", id, "err", err)
@@ -160,7 +160,7 @@ func parseSince(v string) (time.Time, error) {
 	return time.ParseInLocation("2006-01-02", v, time.Local)
 }
 
-// handoffID az útvonal id-je; csak UUID alakú id jut tovább (path traversal és SQL ellen is).
+// handoffID returns the id from the path; only UUID-shaped ids pass (against path traversal and SQL too).
 func handoffID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if !session.ValidID(id) {
@@ -248,7 +248,7 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"devices": ds})
 }
 
-// notFoundOr kezeli a hibát; true, ha már válaszolt.
+// notFoundOr handles the error; true if a response has already been written.
 func (s *Server) notFoundOr(w http.ResponseWriter, r *http.Request, err error) bool {
 	switch {
 	case err == nil:

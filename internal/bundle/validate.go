@@ -8,7 +8,7 @@ import (
 	"io"
 )
 
-// Info a csomag tartalmának összegzése.
+// Info summarizes the bundle's content.
 type Info struct {
 	Files        int
 	Uncompressed int64
@@ -16,8 +16,8 @@ type Info struct {
 	HasPatch     bool
 }
 
-// Validate végigolvassa a csomagot: csak ismert, biztonságos nevű, normál fájl és könyvtár
-// lehet benne, pontosan egy session/<id>.jsonl-lel. maxUncompressed a gzip-bomba ellen véd.
+// Validate reads through the bundle: only known, safely named regular files and directories
+// may be in it, with exactly one session/<id>.jsonl. maxUncompressed protects against gzip bombs.
 func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error) {
 	var info Info
 	gz, err := gzip.NewReader(r)
@@ -40,7 +40,7 @@ func Validate(r io.Reader, sessionID string, maxUncompressed int64) (Info, error
 		if err != nil {
 			return info, err
 		}
-		// A session/, history/, patch/ gyökere és a <id>/ alkönyvtár csak könyvtár lehet.
+		// The roots of session/, history/, patch/ and the <id>/ subdirectory may only be directories.
 		if kind != KindSessionJSONL && rel == "" && hdr.Typeflag != tar.TypeDir {
 			return info, fmt.Errorf("könyvtár helyén fájl: %q", hdr.Name)
 		}

@@ -33,7 +33,7 @@ func cmdLogin(ctx context.Context, ui *UI, args []string) error {
 	if err != nil {
 		return err
 	}
-	c, _ := client.LoadConfig(path) // a meglévő [paths] térkép megmarad
+	c, _ := client.LoadConfig(path) // the existing [paths] map is kept
 	c.Server, c.Token, c.DeviceName = server, token, dev.Name
 	if err := c.Save(path); err != nil {
 		return err

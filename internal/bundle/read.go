@@ -8,7 +8,7 @@ import (
 	"io"
 )
 
-// OpenJSONL a csomagból a session/<id>.jsonl tartalmát adja fn-nek streamelve (kibontás nélkül).
+// OpenJSONL streams the bundle's session/<id>.jsonl content to fn (without unpacking).
 func OpenJSONL(r io.Reader, sessionID string, fn func(io.Reader) error) error {
 	gz, err := gzip.NewReader(r)
 	if err != nil {

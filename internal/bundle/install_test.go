@@ -12,7 +12,7 @@ import (
 	"github.com/varadig/claudeoff/internal/session"
 )
 
-// makeExtracted egy valódi csomagot ír és bont ki, ahogy a pull teszi.
+// makeExtracted writes and unpacks a real bundle, the way pull does.
 func makeExtracted(t *testing.T, content string) Extracted {
 	t.Helper()
 	src := t.TempDir()
@@ -54,13 +54,13 @@ func TestInstall(t *testing.T) {
 		t.Errorf("rewind: %q", b)
 	}
 
-	// Ugyanaz még egyszer: nincs változás, nincs mentés.
+	// Same again: no change, no backup.
 	res, err = Install(makeExtracted(t, content), opt)
 	if err != nil || !res.Unchanged || len(res.Backups) != 0 {
 		t.Fatalf("azonos: %+v %v", res, err)
 	}
 
-	// Helyben továbbfolytatott (eltérő) session: --force nélkül megáll és nem ír semmit.
+	// Session continued locally (different): without --force it stops and writes nothing.
 	local := want + `{"type":"user","cwd":"C:\\Users\\varad\\proj","helyi":true}` + "\n"
 	os.WriteFile(res.JSONL, []byte(local), 0o600)
 	if _, err := Install(makeExtracted(t, content), opt); !errors.Is(err, ErrConflict) {
@@ -70,7 +70,7 @@ func TestInstall(t *testing.T) {
 		t.Fatal("ütközéskor a helyi session megváltozott")
 	}
 
-	// --force: .bak mentés után felülír; a mentés tartalma a helyi változat.
+	// --force: overwrites after a .bak backup; the backup holds the local version.
 	opt.Force = true
 	res, err = Install(makeExtracted(t, content), opt)
 	if err != nil || len(res.Backups) != 2 {
@@ -82,7 +82,7 @@ func TestInstall(t *testing.T) {
 	if b, _ := os.ReadFile(res.JSONL); string(b) != want {
 		t.Errorf("force után: %q", b)
 	}
-	// A rewind-adatot soha nem írjuk felül.
+	// Rewind data is never overwritten.
 	os.WriteFile(filepath.Join(home, "file-history", sid, "h@v1"), []byte("helyi"), 0o600)
 	Install(makeExtracted(t, content), opt)
 	if b, _ := os.ReadFile(filepath.Join(home, "file-history", sid, "h@v1")); string(b) != "helyi" {

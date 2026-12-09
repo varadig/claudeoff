@@ -30,7 +30,7 @@ func TestListAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Nem létező mappa: üres lista, nem hiba.
+	// Missing directory: empty list, not an error.
 	if l, err := List(pdir); err != nil || len(l) != 0 {
 		t.Fatalf("List(üres) = %v, %v", l, err)
 	}

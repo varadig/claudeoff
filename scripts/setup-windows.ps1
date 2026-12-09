@@ -1,17 +1,17 @@
-﻿# claudeoff — Windows beállító script
+﻿# claudeoff — Windows setup script
 #
-# Futtatás (PowerShell, NEM rendszergazdaként):
+# Run (PowerShell, NOT as administrator):
 #   & ([scriptblock]::Create((irm http://cod.lan/download/setup-windows.ps1))) -Token <token>
-# vagy a repóból:
+# or from the repo:
 #   powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 [-Token <token>]
 #
-# Mit csinál (idempotens, többször is futtatható):
-#   1. ellenőrzi, hogy a cod.lan feloldható-e; ha nem, felajánlja a hosts-bejegyzést (rendszergazdai jóváhagyással)
-#   2. letölti a claudeoff.exe-t a Pi-ről a %LOCALAPPDATA%\claudeoff\bin mappába, és a felhasználói PATH-hoz adja
-#   3. belép a szerverre a géphez kapott tokennel (claudeoff login)
-#   4. ellenőrzi a git és a claude meglétét, és kilistázza az átvehető munkákat
+# What it does (idempotent, can be run repeatedly):
+#   1. checks that cod.lan resolves; if not, offers to add a hosts entry (with administrator approval)
+#   2. downloads claudeoff.exe from the Pi into %LOCALAPPDATA%\claudeoff\bin and adds it to the user PATH
+#   3. logs in to the server with the token issued for this machine (claudeoff login)
+#   4. checks that git and claude are present, and lists the handoffs available to pick up
 #
-# A token titok: a script nem menti máshova, csak a claudeoff saját konfigjába (%APPDATA%\claudeoff).
+# The token is a secret: the script stores it nowhere else, only in claudeoff's own config (%APPDATA%\claudeoff).
 
 param(
     [string]$Token = "",
@@ -20,17 +20,17 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ProgressPreference = "SilentlyContinue"  # az Invoke-WebRequest folyamatjelzője PS 5.1-en nagyon lassít
+$ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest's progress bar slows it down a lot on PS 5.1
 
 function Say($msg)  { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Ok($msg)   { Write-Host "  ✓ $msg" -ForegroundColor Green }
 function Warn($msg) { Write-Host "  ! $msg" -ForegroundColor Yellow }
-# throw és nem exit: egysoros (scriptblock) futtatásnál az exit a teljes PowerShell-ablakot bezárná.
+# throw, not exit: in one-liner (scriptblock) mode exit would close the whole PowerShell window.
 function Fail($msg) { Write-Host "  ✗ $msg" -ForegroundColor Red; throw "claudeoff setup: $msg" }
 
 $hostName = ([Uri]$Server).Host
 
-# --- 1. Névfeloldás ----------------------------------------------------------
+# --- 1. Name resolution -------------------------------------------------------
 Say "Névfeloldás: $hostName"
 $resolved = $null
 try { $resolved = [System.Net.Dns]::GetHostAddresses($hostName) | Select-Object -First 1 } catch { }
@@ -44,7 +44,7 @@ if ($resolved) {
     }
     $hosts = "$env:WINDIR\System32\drivers\etc\hosts"
     $line = "$PiIP`t$hostName`t# claudeoff"
-    # A hosts írásához rendszergazda kell: csak ezt az egy sort futtatjuk emelt joggal.
+    # Writing hosts needs administrator rights: only this one line runs elevated.
     $cmd = "Add-Content -LiteralPath '$hosts' -Value '$line' -Encoding ASCII; ipconfig /flushdns | Out-Null"
     Start-Process powershell -Verb RunAs -Wait -ArgumentList @("-NoProfile", "-Command", $cmd)
     try { $resolved = [System.Net.Dns]::GetHostAddresses($hostName) | Select-Object -First 1 } catch { }
@@ -59,7 +59,7 @@ try {
     Fail "A szerver nem válaszol ($Server): $($_.Exception.Message)"
 }
 
-# --- 2. claudeoff.exe telepítése ----------------------------------------------
+# --- 2. Install claudeoff.exe -------------------------------------------------
 Say "claudeoff.exe telepítése"
 if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {
     Warn "Ez a gép $($env:PROCESSOR_ARCHITECTURE); a letölthető bináris windows/amd64 (ARM-on emulációval fut)."
@@ -84,7 +84,7 @@ if ($parts -notcontains $binDir) {
 }
 $env:Path = "$env:Path;$binDir"
 
-# --- 3. Belépés ---------------------------------------------------------------
+# --- 3. Login -----------------------------------------------------------------
 Say "Belépés a szerverre"
 $cfg = Join-Path $env:APPDATA "claudeoff\config.toml"
 $needLogin = $true
@@ -108,7 +108,7 @@ if ($needLogin) {
     if ($LASTEXITCODE -ne 0) { Fail "A belépés nem sikerült." }
 }
 
-# --- 4. Ellenőrzések ----------------------------------------------------------
+# --- 4. Checks ----------------------------------------------------------------
 Say "Környezet"
 if (Get-Command git -ErrorAction SilentlyContinue) { Ok "git: $((git --version) -replace 'git version ','')" }
 else { Warn "Nincs git a PATH-on: a projekteket klónozni kell (https://git-scm.com/download/win)." }

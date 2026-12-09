@@ -1,4 +1,4 @@
-// Package cli a claudeoff parancssori felülete (a cmd/claudeoff csak ezt hívja).
+// Package cli is the claudeoff command-line interface (cmd/claudeoff only calls into this).
 package cli
 
 import (
@@ -12,19 +12,19 @@ import (
 	"github.com/varadig/claudeoff/internal/warning"
 )
 
-// UI a ki- és bemenet; tesztben bufferekre cserélhető.
+// UI is the input and output; tests replace it with buffers.
 type UI struct {
 	In          io.Reader
 	Out, Err    io.Writer
 	Color       bool
-	Interactive bool // van-e kit megkérdezni (stdin terminál)
+	Interactive bool // whether there is anyone to ask (stdin is a terminal)
 	reader      *bufio.Reader
 }
 
-// SetupConsole előkészíti a terminált (Windows: UTF-8 kódlap); a visszaadott függvény visszaállítja.
+// SetupConsole prepares the terminal (Windows: UTF-8 code page); the returned function restores it.
 func SetupConsole() (restore func()) { return setupConsole() }
 
-// NewStdUI a valódi terminálhoz.
+// NewStdUI is for the real terminal.
 func NewStdUI() *UI {
 	return &UI{
 		In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
@@ -57,7 +57,7 @@ func (u *UI) c(code, s string) string {
 
 func (u *UI) Printf(format string, a ...any) { fmt.Fprintf(u.Out, format, a...) }
 
-// Warnings jól láthatóan kiírja a figyelmeztetéseket (kód, magyarázat, teendő).
+// Warnings prints the warnings prominently (code, explanation, what to do).
 func (u *UI) Warnings(ws []warning.Warning) {
 	if len(ws) == 0 {
 		u.Printf("%s\n", u.c(cGreen, "✓ Nincs figyelmeztetés: a kód GitHubon van, minden commitolva és pusholva."))
@@ -77,7 +77,7 @@ func (u *UI) Warnings(ws []warning.Warning) {
 	u.Printf("\n")
 }
 
-// Confirm igen/nem kérdés; nem interaktív módban hamis (a hívó --yes-t javasol).
+// Confirm asks a yes/no question; false in non-interactive mode (the caller suggests --yes).
 func (u *UI) Confirm(q string) bool {
 	if !u.Interactive {
 		return false
@@ -98,7 +98,7 @@ func (u *UI) line() (string, error) {
 	return u.reader.ReadString('\n')
 }
 
-// ago emberi relatív idő („5 perce”).
+// ago is a human relative time ("5 perce" = 5 minutes ago).
 func ago(t time.Time, now time.Time) string {
 	if t.IsZero() {
 		return "-"

@@ -1,4 +1,4 @@
-// Package server a claudeoffd belépési pontja: konfiguráció, alparancsok, HTTP szerver.
+// Package server is the claudeoffd entry point: configuration, subcommands, HTTP server.
 package server
 
 import (
@@ -11,10 +11,10 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// DefaultConfigPath a rendszerszintű konfig helye.
+// DefaultConfigPath is the location of the system-wide config.
 const DefaultConfigPath = "/etc/claudeoff/server.toml"
 
-// Config a szerver beállításai (/etc/claudeoff/server.toml).
+// Config is the server settings (/etc/claudeoff/server.toml).
 type Config struct {
 	Listen            string `toml:"listen"`
 	DataDir           string `toml:"data_dir"`
@@ -25,8 +25,8 @@ type Config struct {
 	MDNS              bool   `toml:"mdns"`
 }
 
-// Defaults az alapértékek. A listen minden interfész, mert a Pi Caddy-ja a loopbackről
-// proxyz, a CLI pedig közvetlenül is elérheti; a LAN-szűrő minden kérést ellenőriz.
+// Defaults are the default values. listen covers all interfaces, because the Pi's Caddy proxies from
+// loopback and the CLI can also connect directly; the LAN filter checks every request.
 func Defaults() Config {
 	return Config{
 		Listen:        ":7777",
@@ -38,8 +38,8 @@ func Defaults() Config {
 	}
 }
 
-// LoadConfig betölti a konfigot. Ha a path nincs kifejezetten megadva (explicit=false)
-// és a fájl nem létezik, az alapértékekkel tér vissza. Ismeretlen kulcs hiba (elírás ellen).
+// LoadConfig loads the config. If the path was not given explicitly (explicit=false)
+// and the file does not exist, it returns the defaults. An unknown key is an error (catches typos).
 func LoadConfig(path string, explicit bool) (Config, error) {
 	c := Defaults()
 	md, err := toml.DecodeFile(path, &c)
@@ -73,7 +73,7 @@ func (c Config) validate() error {
 	return nil
 }
 
-// applyEnv: a CLAUDEOFF_LISTEN és CLAUDEOFF_DATA_DIR felülírja a fájlt (a flag pedig ezeket).
+// applyEnv: CLAUDEOFF_LISTEN and CLAUDEOFF_DATA_DIR override the file (and flags override these).
 func (c *Config) applyEnv() {
 	if v := os.Getenv("CLAUDEOFF_LISTEN"); v != "" {
 		c.Listen = v

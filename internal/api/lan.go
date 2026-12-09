@@ -1,4 +1,4 @@
-// Package api a claudeoffd HTTP API-ja (/api/v1): LAN-szűrő, token-hitelesítés, handlerek.
+// Package api is the claudeoffd HTTP API (/api/v1): LAN filter, token auth, handlers.
 package api
 
 import (
@@ -9,14 +9,14 @@ import (
 	"net/netip"
 )
 
-// AllowedSource igaz a loopback, RFC1918, link-local és ULA címekre.
+// AllowedSource is true for loopback, RFC1918, link-local and ULA addresses.
 func AllowedSource(a netip.Addr) bool {
 	a = a.Unmap()
 	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast()
 }
 
-// remoteAddr kizárólag a TCP kapcsolat címét nézi; az X-Forwarded-For és hasonló fejlécek
-// szándékosan nem számítanak, mert azokat a kliens szabadon hamisíthatja.
+// remoteAddr looks only at the TCP connection's address; X-Forwarded-For and similar headers
+// deliberately do not count, because the client can forge them freely.
 func remoteAddr(r *http.Request) (netip.Addr, bool) {
 	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
@@ -25,7 +25,7 @@ func remoteAddr(r *http.Request) (netip.Addr, bool) {
 	return ap.Addr(), true
 }
 
-// LANOnly minden nem helyi hálózatból érkező kérést 403-mal eldob.
+// LANOnly rejects every request not coming from the local network with 403.
 func LANOnly(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a, ok := remoteAddr(r)
@@ -38,8 +38,8 @@ func LANOnly(log *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
-// CheckListen hibát ad, ha a listen cím publikus IP-re bindelne. Az üres host és a
-// 0.0.0.0 / :: megengedett (minden interfész), mert a LANOnly szűrő minden kérést ellenőriz.
+// CheckListen returns an error if the listen address would bind to a public IP. An empty host and
+// 0.0.0.0 / :: are allowed (all interfaces), because the LANOnly filter checks every request.
 func CheckListen(addr string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {

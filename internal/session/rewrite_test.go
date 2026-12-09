@@ -39,8 +39,8 @@ func TestPathMapperMap(t *testing.T) {
 	}
 }
 
-// Golden: csak az ismert útvonalmezők változnak, minden más bájt (kulcssorrend, escape,
-// ismeretlen mezők, hibás sor, sorvégek) érintetlen.
+// Golden: only the known path fields change, every other byte (key order, escaping,
+// unknown fields, broken line, line endings) is untouched.
 func TestRewriteLinesGolden(t *testing.T) {
 	in, err := os.ReadFile("testdata/basic.jsonl")
 	if err != nil {
@@ -64,7 +64,7 @@ func TestRewriteLinesGolden(t *testing.T) {
 			continue
 		}
 		changedLines++
-		// Az átírt sorban a régi útvonal helyére pontosan az új kerül, semmi más nem változik.
+		// In a rewritten line exactly the new path replaces the old one, nothing else changes.
 		r := strings.NewReplacer(
 			`"cwd":"/Users/demo/Develop/sample/sub"`, `"cwd":"C:\\Users\\varad\\Develop\\sample\\sub"`,
 			`"cwd":"/Users/demo/Develop/sample"`, `"cwd":"C:\\Users\\varad\\Develop\\sample"`,
@@ -80,7 +80,7 @@ func TestRewriteLinesGolden(t *testing.T) {
 			t.Errorf("%d. sor érvénytelen JSON lett", i+1)
 		}
 	}
-	// Minden cwd-s sor + file-history-snapshot + relocated átíródik; a tool_use file_path NEM.
+	// Every line with cwd + file-history-snapshot + relocated is rewritten; the tool_use file_path is NOT.
 	if n != changedLines || n != 11 {
 		t.Errorf("átírt sorok: n=%d, eltérő sorok=%d, want 11", n, changedLines)
 	}
@@ -102,7 +102,7 @@ func TestRewriteCRLFAndNoop(t *testing.T) {
 	if out.String() != "{\"type\":\"user\",\"cwd\":\"/c\" , \"x\" : 1}\r\n{\"type\":\"mode\"}\r\n" {
 		t.Errorf("got %q", out.String())
 	}
-	// Ha semmi nem illeszkedik, a kimenet bájtra azonos.
+	// If nothing matches, the output is byte-identical.
 	out.Reset()
 	n, _ = RewriteLines(strings.NewReader(in), &out, NewPathMapper([]string{"/zzz"}, "/c", false))
 	if n != 0 || out.String() != in {

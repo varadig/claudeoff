@@ -1,4 +1,4 @@
-// Package session a Claude Code session-fájlok felderítését és olvasását végzi.
+// Package session discovers and reads Claude Code session files.
 package session
 
 import (
@@ -7,15 +7,15 @@ import (
 	"unicode/utf16"
 )
 
-// maxEncodedLen fölött a Claude Code csonkol és hash-utótagot fűz a névhez.
+// Above maxEncodedLen Claude Code truncates and appends a hash suffix to the name.
 const maxEncodedLen = 200
 
-// EncodeCwd a Claude Code projektmappa-nevét állítja elő egy abszolút útvonalból.
+// EncodeCwd produces Claude Code's project directory name from an absolute path.
 //
-// A szabályt a docs/session-format.md rögzíti (próbával megerősítve, 2.1.329): minden nem
-// [A-Za-z0-9] UTF-16 kódegység '-' lesz; 200 karakter fölött az első 200 karakter + '-' +
-// az eredeti útvonal JS-stílusú hashCode-jának abszolút értéke base36-ban. Azért UTF-16
-// egységenként, mert a Claude Code JavaScriptben fut, és ott a stringek így indexelődnek.
+// The rule is recorded in docs/session-format.md (confirmed by experiment, 2.1.329): every
+// non-[A-Za-z0-9] UTF-16 code unit becomes '-'; above 200 characters, the first 200 characters + '-' +
+// the absolute value of the original path's JS-style hashCode in base36. Per UTF-16
+// unit because Claude Code runs on JavaScript, where strings are indexed that way.
 func EncodeCwd(path string) string {
 	units := utf16.Encode([]rune(path))
 	var b strings.Builder
@@ -38,7 +38,7 @@ func isASCIIAlnum(u uint16) bool {
 	return (u >= '0' && u <= '9') || (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z')
 }
 
-// jsHashCode a `h = (h << 5) - h + c; h |= 0` JS-idióma int32 túlcsordulással.
+// jsHashCode is the `h = (h << 5) - h + c; h |= 0` JS idiom with int32 overflow.
 func jsHashCode(units []uint16) int32 {
 	var h int32
 	for _, u := range units {

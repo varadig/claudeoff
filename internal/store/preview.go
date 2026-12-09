@@ -11,11 +11,11 @@ import (
 	"github.com/varadig/claudeoff/internal/session"
 )
 
-// PreviewMessages ennyi utolsó üzenet kerül az előnézetbe.
+// PreviewMessages is how many last messages go into the preview.
 const PreviewMessages = 8
 
-// Preview a handoff utolsó üzenetei. Ha még nincs eltárolva, a csomagból számolja ki
-// (streamelve) és elmenti. A blob hiánya (retenció) ErrNotFound.
+// Preview returns the handoff's last messages. If not stored yet, it computes them from the bundle
+// (streaming) and saves them. A missing blob (retention) is ErrNotFound.
 func (s *Store) Preview(ctx context.Context, id string) ([]session.Message, error) {
 	var stored sql.NullString
 	var sha, sessionID string

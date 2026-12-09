@@ -6,11 +6,11 @@ import (
 	"io"
 )
 
-// ForEachLine a JSONL-t soronként adja át, a sorvége karakterrel együtt, így a
-// kapott szeletek összefűzése bájtra azonos az eredeti tartalommal. Az utolsó,
-// sorvége nélküli sor is átadódik. A szelet csak a callback idejére érvényes.
+// ForEachLine passes the JSONL line by line, including the line terminator, so
+// concatenating the slices is byte-identical to the original content. The last line
+// without a terminator is passed too. The slice is only valid during the callback.
 //
-// bufio.Scanner helyett Reader, mert egy sor (pl. nagy tool-eredmény) több MB is lehet.
+// Reader instead of bufio.Scanner, because a single line (e.g. a large tool result) can be several MB.
 func ForEachLine(r io.Reader, fn func(raw []byte) error) error {
 	br := bufio.NewReaderSize(r, 64*1024)
 	var long []byte
@@ -39,7 +39,7 @@ func ForEachLine(r io.Reader, fn func(raw []byte) error) error {
 	}
 }
 
-// TrimEOL levágja a sor végéről a \n vagy \r\n karaktereket.
+// TrimEOL strips \n or \r\n from the end of a line.
 func TrimEOL(raw []byte) []byte {
 	n := len(raw)
 	if n > 0 && raw[n-1] == '\n' {

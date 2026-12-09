@@ -8,12 +8,12 @@ import (
 
 var semverRe = regexp.MustCompile(`\b(\d+\.\d+\.\d+)\b`)
 
-// ParseClaudeVersion a `claude --version` kimenetéből („2.1.329 (Claude Code)”) a verziót adja.
+// ParseClaudeVersion extracts the version from `claude --version` output ("2.1.329 (Claude Code)").
 func ParseClaudeVersion(out string) string {
 	return semverRe.FindString(out)
 }
 
-// LocalClaudeVersion a helyi `claude` verziója; ha nincs PATH-on, "" és hiba.
+// LocalClaudeVersion is the local `claude` version; "" and an error if it is not on PATH.
 func LocalClaudeVersion(ctx context.Context) (string, error) {
 	out, err := exec.CommandContext(ctx, "claude", "--version").Output()
 	if err != nil {

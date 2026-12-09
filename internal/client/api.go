@@ -17,14 +17,14 @@ import (
 	"github.com/varadig/claudeoff/internal/protocol"
 )
 
-// API a claudeoffd /api/v1 kliense.
+// API is the client of claudeoffd /api/v1.
 type API struct {
-	Base  string // pl. http://cod.lan
+	Base  string // e.g. http://cod.lan
 	Token string
 	HTTP  *http.Client
 }
 
-// NewAPI kliens alapértelmezett időkorlátokkal (a nagy feltöltésre nincs teljes időkorlát).
+// NewAPI returns a client with default timeouts (no overall timeout, for large uploads).
 func NewAPI(base, token string) *API {
 	return &API{
 		Base:  strings.TrimRight(base, "/"),
@@ -33,7 +33,7 @@ func NewAPI(base, token string) *API {
 	}
 }
 
-// APIError a szerver hibaválasza.
+// APIError is the server's error response.
 type APIError struct {
 	Status  int
 	Message string
@@ -74,7 +74,7 @@ func (a *API) do(ctx context.Context, method, path string, body io.Reader, conte
 	return resp, json.NewDecoder(resp.Body).Decode(out)
 }
 
-// Health a szerver verziója (token nélkül).
+// Health returns the server version (without a token).
 func (a *API) Health(ctx context.Context) (protocol.Health, error) {
 	var h protocol.Health
 	_, err := a.do(ctx, "GET", "/api/v1/health", nil, "", &h)
@@ -84,14 +84,14 @@ func (a *API) Health(ctx context.Context) (protocol.Health, error) {
 	return h, err
 }
 
-// WhoAmI a tokenhez tartozó gép.
+// WhoAmI returns the device the token belongs to.
 func (a *API) WhoAmI(ctx context.Context) (protocol.Device, error) {
 	var d protocol.Device
 	_, err := a.do(ctx, "GET", "/api/v1/whoami", nil, "", &d)
 	return d, err
 }
 
-// Push feltölti a handoffot: a bundle fájl streamelve, memóriába olvasás nélkül megy.
+// Push uploads the handoff: the bundle file is streamed, never read into memory.
 func (a *API) Push(ctx context.Context, meta protocol.HandoffMeta, bundlePath string) (protocol.CreateResponse, error) {
 	var out protocol.CreateResponse
 	f, err := os.Open(bundlePath)
@@ -126,13 +126,13 @@ func (a *API) Push(ctx context.Context, meta protocol.HandoffMeta, bundlePath st
 	return out, err
 }
 
-// ListParams a lista szűrői.
+// ListParams are the list filters.
 type ListParams struct {
 	Project, Device, Status, Warning, Query, Cursor string
 	Limit                                           int
 }
 
-// List a handoffok.
+// List returns the handoffs.
 func (a *API) List(ctx context.Context, p ListParams) (protocol.HandoffList, error) {
 	q := url.Values{}
 	for k, v := range map[string]string{"project": p.Project, "device": p.Device, "status": p.Status,
@@ -149,14 +149,14 @@ func (a *API) List(ctx context.Context, p ListParams) (protocol.HandoffList, err
 	return l, err
 }
 
-// Get egy handoff részletei.
+// Get returns a handoff's details.
 func (a *API) Get(ctx context.Context, id string) (protocol.Handoff, error) {
 	var h protocol.Handoff
 	_, err := a.do(ctx, "GET", "/api/v1/handoffs/"+url.PathEscape(id), nil, "", &h)
 	return h, err
 }
 
-// Download a bundle-t w-be írja, és visszaadja a szerver által küldött sha256-ot.
+// Download writes the bundle to w and returns the sha256 sent by the server.
 func (a *API) Download(ctx context.Context, id string, w io.Writer) (string, error) {
 	resp, err := a.do(ctx, "GET", "/api/v1/handoffs/"+url.PathEscape(id)+"/bundle", nil, "", nil)
 	if err != nil {
@@ -167,7 +167,7 @@ func (a *API) Download(ctx context.Context, id string, w io.Writer) (string, err
 	return resp.Header.Get(protocol.HeaderSHA256), err
 }
 
-// Pickup rögzíti az átvételt.
+// Pickup records the pickup.
 func (a *API) Pickup(ctx context.Context, id, targetCwd string) error {
 	b, _ := json.Marshal(protocol.PickupRequest{TargetCwd: targetCwd, OS: runtime.GOOS, Arch: runtime.GOARCH})
 	resp, err := a.do(ctx, "POST", "/api/v1/handoffs/"+url.PathEscape(id)+"/pickup", strings.NewReader(string(b)), "application/json", nil)

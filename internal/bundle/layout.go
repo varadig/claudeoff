@@ -1,11 +1,11 @@
-// Package bundle a handoff tar.gz csomagját írja, ellenőrzi és (pullnál) bontja ki.
+// Package bundle writes, validates and (on pull) unpacks the handoff tar.gz bundle.
 //
-// Elrendezés (mindig '/' elválasztó, platformtól függetlenül):
+// Layout (always '/' separators, regardless of platform):
 //
-//	session/<id>.jsonl          a fő transcript, bájtra pontosan
-//	session/<id>/...            a session alkönyvtára (subagents, tool-results, custom-title.json)
-//	history/<id>/...            ~/.claude/file-history/<id> (csak --with-history)
-//	patch/...                   commitolatlan változások (csak --with-patch)
+//	session/<id>.jsonl          the main transcript, byte-exact
+//	session/<id>/...            the session's subdirectory (subagents, tool-results, custom-title.json)
+//	history/<id>/...            ~/.claude/file-history/<id> (only with --with-history)
+//	patch/...                   uncommitted changes (only with --with-patch)
 package bundle
 
 import (
@@ -20,7 +20,7 @@ const (
 	patchPrefix   = "patch/"
 )
 
-// Kind a bundle-bejegyzés fajtája.
+// Kind is the kind of a bundle entry.
 type Kind int
 
 const (
@@ -30,8 +30,8 @@ const (
 	KindPatch
 )
 
-// classify ellenőrzi és besorolja a bejegyzés nevét. Csak tiszta, relatív, '..'-t és
-// backslasht nem tartalmazó, ismert előtagú név megengedett (zip-slip védelem).
+// classify checks and classifies an entry name. Only a clean, relative name without '..' and
+// backslashes, with a known prefix, is allowed (zip-slip protection).
 func classify(name, sessionID string) (Kind, string, error) {
 	n := strings.TrimSuffix(name, "/")
 	if n == "" || strings.ContainsAny(n, "\\\x00:") || strings.HasPrefix(n, "/") || path.Clean(n) != n {

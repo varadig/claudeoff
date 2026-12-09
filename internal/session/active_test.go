@@ -16,7 +16,7 @@ func TestDetectActivity(t *testing.T) {
 	write("100.json", `{"pid":100,"sessionId":"`+fixtureID+`","status":"busy"}`)
 	write("200.json", `{"pid":200,"sessionId":"22222222-2222-4333-8444-555555555555"}`)
 	write("300.json", `nem json`)
-	// A .key fájlt nem szabad olvasni; ha mégis, a glob akkor sem illeszkedik rá.
+	// The .key file must not be read; even if it were, the glob does not match it.
 	write("100.abc.key", `{"pid":100,"sessionId":"`+fixtureID+`"}`)
 
 	alive := map[int]bool{}
@@ -38,12 +38,12 @@ func TestDetectActivity(t *testing.T) {
 	if a := DetectActivity(home, fresh, now); !a.Active || a.PID != 0 {
 		t.Errorf("friss módosítás: aktív, got %+v", a)
 	}
-	// Másik session élő pidje nem számít.
+	// A live pid of another session does not count.
 	alive[200] = true
 	if a := DetectActivity(home, old, now); a.Active {
 		t.Errorf("idegen session pidje: nem aktív, got %+v", a)
 	}
-	// Hiányzó sessions mappa sem hiba.
+	// A missing sessions directory is not an error either.
 	if a := DetectActivity(t.TempDir(), old, now); a.Active {
 		t.Errorf("üres home: %+v", a)
 	}

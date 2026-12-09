@@ -78,7 +78,7 @@ func TestDevices(t *testing.T) {
 	if _, err := s.DeviceByToken(ctx, tok+"x"); !errors.Is(err, ErrNotFound) {
 		t.Error("rossz token")
 	}
-	// A nyers token nem kerülhet az adatbázisba.
+	// The raw token must never get into the database.
 	var n int
 	s.db.QueryRow(`SELECT count(*) FROM devices WHERE token_hash = ?`, tok).Scan(&n)
 	if n != 0 {
@@ -135,7 +135,7 @@ func TestHandoffLifecycle(t *testing.T) {
 	if h.Status != protocol.StatusSuperseded {
 		t.Errorf("régi státusz: %s", h.Status)
 	}
-	// Superseded handoff átvétele nem írja vissza picked-re.
+	// Picking up a superseded handoff does not set it back to picked.
 	must(t, s.Pickup(ctx, id1, mac, "/x"))
 	if h, _ = s.Handoff(ctx, id1); h.Status != protocol.StatusSuperseded {
 		t.Errorf("superseded maradjon: %s", h.Status)
@@ -210,7 +210,7 @@ func TestListFilters(t *testing.T) {
 		t.Errorf("Projects: %+v", ps)
 	}
 
-	// Lapozás
+	// Paging
 	l, err := s.ListHandoffs(ctx, Filter{Limit: 2})
 	must(t, err)
 	if len(l.Handoffs) != 2 || l.NextCursor == "" {
@@ -243,7 +243,7 @@ func TestPreview(t *testing.T) {
 	if err != nil || len(msgs) != 1 || msgs[0].Text != "helló" {
 		t.Fatalf("Preview: %+v %v", msgs, err)
 	}
-	// Másodszor már az adatbázisból jön: a blob nélkül is működik.
+	// The second time it comes from the database: it works without the blob too.
 	f, _ := s.Blobs.Open(m.BundleSHA256)
 	f.Close()
 	os.Remove(filepath.Join(s.Blobs.dir, m.BundleSHA256))
@@ -272,7 +272,7 @@ func TestBlobs(t *testing.T) {
 	must(t, p.Commit())
 	p2, err := s.Blobs.Receive(bytes.NewReader(data), 100, sha)
 	must(t, err)
-	must(t, p2.Commit()) // ugyanaz a tartalom: dedup
+	must(t, p2.Commit()) // same content: dedup
 
 	f, err := s.Blobs.Open(sha)
 	must(t, err)

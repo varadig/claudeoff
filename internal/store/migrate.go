@@ -6,10 +6,10 @@ import (
 	"fmt"
 )
 
-// migrations sorrendben futnak; a már lefutottakat a PRAGMA user_version jelzi.
-// Meglévő elemet soha ne módosíts, csak újat fűzz a végére.
+// migrations run in order; PRAGMA user_version marks the ones already applied.
+// Never modify an existing entry, only append new ones.
 var migrations = []string{
-	// 1: alapséma
+	// 1: base schema
 	`
 CREATE TABLE devices (
 	id           INTEGER PRIMARY KEY,
@@ -92,8 +92,8 @@ CREATE VIRTUAL TABLE handoffs_fts USING fts5(
 	tokenize = 'unicode61 remove_diacritics 2'
 );
 `,
-	// 2: az utolsó üzenetek előnézete; feltöltéskor számoljuk, mert egy nagy csomag
-	// kibontása a Pi-n másodpercekig tart.
+	// 2: preview of the last messages; computed at upload, because unpacking a large bundle
+	// takes seconds on the Pi.
 	`ALTER TABLE handoffs ADD COLUMN preview_json TEXT;`,
 }
 

@@ -14,19 +14,19 @@ import (
 
 var shaRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// ValidSHA256 igaz, ha s kisbetűs hex sha256. Útvonalba csak ilyen kerülhet.
+// ValidSHA256 is true if s is a lowercase hex sha256. Only such values may be used in paths.
 func ValidSHA256(s string) bool { return shaRe.MatchString(s) }
 
-// ErrTooLarge: a feltöltés meghaladta a mérethatárt.
+// ErrTooLarge: the upload exceeded the size limit.
 var ErrTooLarge = errors.New("a feltöltés túl nagy")
 
-// ErrChecksum: a feltöltött tartalom sha256-ja eltér a várttól.
+// ErrChecksum: the sha256 of the uploaded content differs from the expected one.
 var ErrChecksum = errors.New("az sha256 ellenőrzőösszeg nem egyezik")
 
-// Blobs tartalom-címzett fájltár: blobs/<sha256>. A feltöltött bundle-t változatlanul tárolja.
+// Blobs is a content-addressed file store: blobs/<sha256>. It stores the uploaded bundle unchanged.
 type Blobs struct{ dir string }
 
-// NewBlobs létrehozza a blob könyvtárat.
+// NewBlobs creates the blob directory.
 func NewBlobs(dir string) (*Blobs, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -34,7 +34,7 @@ func NewBlobs(dir string) (*Blobs, error) {
 	return &Blobs{dir: dir}, nil
 }
 
-// Pending egy ideiglenesen tárolt, még nem véglegesített feltöltés.
+// Pending is a temporarily stored upload that is not yet committed.
 type Pending struct {
 	b      *Blobs
 	tmp    string
@@ -42,8 +42,8 @@ type Pending struct {
 	Size   int64
 }
 
-// Receive streamelve ideiglenes fájlba írja r-t, közben hash-el; maxBytes fölött ErrTooLarge,
-// eltérő wantSHA esetén ErrChecksum (és az ideiglenes fájl törlődik).
+// Receive streams r into a temp file while hashing it; above maxBytes ErrTooLarge,
+// on a different wantSHA ErrChecksum (and the temp file is deleted).
 func (b *Blobs) Receive(r io.Reader, maxBytes int64, wantSHA string) (*Pending, error) {
 	f, err := os.CreateTemp(b.dir, ".upload-*")
 	if err != nil {
@@ -70,10 +70,10 @@ func (b *Blobs) Receive(r io.Reader, maxBytes int64, wantSHA string) (*Pending, 
 	return p, nil
 }
 
-// Open megnyitja az ideiglenes fájlt olvasásra (pl. tartalom-ellenőrzéshez).
+// Open opens the temp file for reading (e.g. for content validation).
 func (p *Pending) Open() (*os.File, error) { return os.Open(p.tmp) }
 
-// Commit a végleges helyére (blobs/<sha>) mozgatja; ha már létezik ugyanilyen, azt tartja meg.
+// Commit moves it to its final place (blobs/<sha>); if an identical one exists, that one is kept.
 func (p *Pending) Commit() error {
 	dst := p.b.path(p.SHA256)
 	if _, err := os.Stat(dst); err == nil {
@@ -82,10 +82,10 @@ func (p *Pending) Commit() error {
 	return os.Rename(p.tmp, dst)
 }
 
-// Discard eldobja az ideiglenes fájlt.
+// Discard drops the temp file.
 func (p *Pending) Discard() { os.Remove(p.tmp) }
 
-// Open megnyitja a blobot olvasásra.
+// Open opens the blob for reading.
 func (b *Blobs) Open(sha string) (*os.File, error) {
 	if !ValidSHA256(sha) {
 		return nil, fmt.Errorf("érvénytelen sha256: %q", sha)
@@ -97,7 +97,7 @@ func (b *Blobs) Open(sha string) (*os.File, error) {
 	return f, err
 }
 
-// Exists igaz, ha a blob megvan.
+// Exists is true if the blob is present.
 func (b *Blobs) Exists(sha string) bool {
 	if !ValidSHA256(sha) {
 		return false

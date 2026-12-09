@@ -15,7 +15,7 @@ func TestTail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// user prompt, assistant (Write tool + szöveg összevonva), user prompt
+	// user prompt, assistant (Write tool + text merged), user prompt
 	if len(ms) != 3 {
 		t.Fatalf("üzenetek: %d %+v", len(ms), ms)
 	}

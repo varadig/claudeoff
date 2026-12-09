@@ -10,9 +10,9 @@ import (
 
 const cpUTF8 = 65001
 
-// setupConsole: a Windows konzol alapból nem UTF-8 (pl. 852-es kódlap), ezért a magyar ékezetes
-// kimenet és a beírt mappanevek torzulnának. A futás idejére UTF-8-ra állítjuk, utána visszaállítjuk,
-// mert a kódlap a konzolablakhoz tartozik, nem a folyamathoz.
+// setupConsole: the Windows console is not UTF-8 by default (e.g. code page 852), so Hungarian accented
+// output and typed directory names would be garbled. We switch to UTF-8 for the run and restore afterwards,
+// because the code page belongs to the console window, not to the process.
 func setupConsole() (restore func()) {
 	out, _ := windows.GetConsoleOutputCP()
 	in, _ := windows.GetConsoleCP()
@@ -28,7 +28,7 @@ func setupConsole() (restore func()) {
 	}
 }
 
-// enableANSI a régi Windows konzolon (conhost) bekapcsolja az ANSI színkódokat; ha nem megy, színek nélkül írunk.
+// enableANSI turns on ANSI color codes on the legacy Windows console (conhost); if that fails, we print without colors.
 func enableANSI(f *os.File) bool {
 	h := windows.Handle(f.Fd())
 	var mode uint32
