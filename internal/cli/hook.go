@@ -138,7 +138,7 @@ func buildHookCommand(exe string, onPath bool) (command, warning string) {
 	if onPath {
 		return "claudeoff " + claudecfg.Marker, ""
 	}
-	exe = filepath.ToSlash(exe) // also accepted by cmd, bash and PowerShell on Windows
+	exe = strings.ReplaceAll(exe, `\`, "/") // also accepted by cmd, bash and PowerShell on Windows
 	if strings.ContainsAny(exe, " \t") {
 		return `"` + exe + `" ` + claudecfg.Marker,
 			"claudeoff is not on the PATH and its path contains spaces; if hooks run in PowerShell the quoted path may not start. Put claudeoff on the PATH and run `claudeoff hook install` again."
