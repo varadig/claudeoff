@@ -27,7 +27,8 @@ type InstallOptions struct {
 // InstallResult describes what happened.
 type InstallResult struct {
 	JSONL          string
-	Unchanged      bool     // the local session was byte-identical
+	Unchanged      bool     // the local session was byte-identical (or newer: see LocalNewer)
+	LocalNewer     bool     // the local session extends the downloaded one; it was kept as is
 	Backups        []string // the backups made with --force
 	RewrittenLines int
 	HistoryFiles   int
@@ -70,8 +71,17 @@ func Install(ex Extracted, opt InstallOptions) (InstallResult, error) {
 		if err != nil {
 			return res, err
 		}
+		newer := false
+		if !same {
+			if newer, err = extends(res.JSONL, ex.JSONL); err != nil {
+				return res, err
+			}
+		}
 		if same {
 			res.Unchanged = true
+		} else if newer {
+			// Typical right after exiting Claude Code: the background push has not reached the server yet.
+			res.Unchanged, res.LocalNewer = true, true
 		} else if !opt.Force {
 			return res, ErrConflict
 		} else {
@@ -166,6 +176,45 @@ func sameFile(a, b string) (bool, error) {
 		}
 		if ea != nil || eb != nil {
 			return errors.Is(ea, io.EOF) || errors.Is(ea, io.ErrUnexpectedEOF), nil
+		}
+	}
+}
+
+// extends reports whether local starts with exactly the bytes of downloaded and is longer, i.e. the
+// session was only continued locally after the pushed state; nothing would be lost by keeping it.
+func extends(local, downloaded string) (bool, error) {
+	sl, err := os.Stat(local)
+	if err != nil {
+		return false, err
+	}
+	sd, err := os.Stat(downloaded)
+	if err != nil {
+		return false, err
+	}
+	if sl.Size() <= sd.Size() {
+		return false, nil
+	}
+	fl, err := os.Open(local)
+	if err != nil {
+		return false, err
+	}
+	defer fl.Close()
+	fd, err := os.Open(downloaded)
+	if err != nil {
+		return false, err
+	}
+	defer fd.Close()
+	bl, bd := make([]byte, 64*1024), make([]byte, 64*1024)
+	for {
+		nd, ed := io.ReadFull(fd, bd)
+		if _, err := io.ReadFull(fl, bl[:nd]); err != nil && nd > 0 {
+			return false, nil
+		}
+		if !bytes.Equal(bl[:nd], bd[:nd]) {
+			return false, nil
+		}
+		if ed != nil {
+			return true, nil
 		}
 	}
 }

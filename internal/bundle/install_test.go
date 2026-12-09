@@ -60,10 +60,21 @@ func TestInstall(t *testing.T) {
 		t.Fatalf("azonos: %+v %v", res, err)
 	}
 
-	// Session continued locally (different): without --force it stops and writes nothing.
+	// Continued locally after the pushed state (e.g. the background push after exit has not arrived yet):
+	// the local file is kept untouched and there is no conflict.
 	local := want + `{"type":"user","cwd":"C:\\Users\\varad\\proj","helyi":true}` + "\n"
 	os.WriteFile(res.JSONL, []byte(local), 0o600)
-	if _, err := Install(makeExtracted(t, content), opt); !errors.Is(err, ErrConflict) {
+	if r, err := Install(makeExtracted(t, content), opt); err != nil || !r.LocalNewer || !r.Unchanged {
+		t.Fatalf("local newer: %+v %v", r, err)
+	}
+	if b, _ := os.ReadFile(res.JSONL); string(b) != local {
+		t.Fatal("the newer local session was changed")
+	}
+
+	// Diverged (the server has a line the local file lacks): without --force it stops and writes nothing.
+	content2 := content + `{"type":"user","cwd":"/Users/a/proj","server":true}` + "\n"
+	want2 := want + `{"type":"user","cwd":"C:\\Users\\varad\\proj","server":true}` + "\n"
+	if _, err := Install(makeExtracted(t, content2), opt); !errors.Is(err, ErrConflict) {
 		t.Fatalf("conflict: %v", err)
 	}
 	if b, _ := os.ReadFile(res.JSONL); string(b) != local {
@@ -72,14 +83,14 @@ func TestInstall(t *testing.T) {
 
 	// --force: overwrites after a .bak backup; the backup holds the local version.
 	opt.Force = true
-	res, err = Install(makeExtracted(t, content), opt)
+	res, err = Install(makeExtracted(t, content2), opt)
 	if err != nil || len(res.Backups) != 2 {
 		t.Fatalf("force: %+v %v", res, err)
 	}
 	if b, _ := os.ReadFile(res.Backups[0]); string(b) != local {
 		t.Errorf("the .bak is not the local version: %q", b)
 	}
-	if b, _ := os.ReadFile(res.JSONL); string(b) != want {
+	if b, _ := os.ReadFile(res.JSONL); string(b) != want2 {
 		t.Errorf("after force: %q", b)
 	}
 	// Rewind data is never overwritten.

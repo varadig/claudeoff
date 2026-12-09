@@ -199,6 +199,8 @@ func pull(ctx context.Context, ui *UI, o pullOpts) error {
 		return err
 	}
 	switch {
+	case res.LocalNewer:
+		ui.Printf("%s The local session is newer than the server's copy; keeping it.\n", ui.c(cGreen, "✓"))
 	case res.Unchanged:
 		ui.Printf("%s The session was already up to date on this machine.\n", ui.c(cGreen, "✓"))
 	default:
