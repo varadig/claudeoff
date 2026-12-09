@@ -21,7 +21,6 @@ type Config struct {
 	RetentionDays int    `toml:"retention_days"`
 	MaxUploadMB   int64  `toml:"max_upload_mb"`
 	MaxUnpackedMB int64  `toml:"max_unpacked_mb"`
-	MDNS          bool   `toml:"mdns"`
 	Enrollment    string `toml:"enrollment"` // off | window | open | totp (see deploy/server.toml)
 }
 
@@ -34,7 +33,6 @@ func Defaults() Config {
 		RetentionDays: 90,
 		MaxUploadMB:   512,
 		MaxUnpackedMB: 4096,
-		MDNS:          true,
 		Enrollment:    "window",
 	}
 }

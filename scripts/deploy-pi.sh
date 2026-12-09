@@ -52,7 +52,7 @@ scp -q "$out/claudeoffd" "$ROOT/deploy/claudeoffd.service" "$ROOT/deploy/server.
 ssh "$TARGET" 'rm -rf /tmp/claudeoff-downloads && mkdir -m 0700 /tmp/claudeoff-downloads'
 scp -q "$out"/downloads/* "$TARGET:/tmp/claudeoff-downloads/"
 
-ssh "$TARGET" "DATA_DIR='$DATA_DIR' bash -s" <<'REMOTE'
+ssh "$TARGET" "DATA_DIR='$DATA_DIR' DATA_DIR_EXPLICIT='${CLAUDEOFF_DATA_DIR:-}' bash -s" <<'REMOTE'
 set -euo pipefail
 id claudeoff >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin claudeoff
 install -d -o claudeoff -g claudeoff -m 0700 "$DATA_DIR"
@@ -60,6 +60,9 @@ install -d -m 0755 /etc/claudeoff
 if [ ! -f /etc/claudeoff/server.toml ]; then
   sed "s|^data_dir = .*|data_dir = \"$DATA_DIR\"|" /tmp/server.toml > /etc/claudeoff/server.toml
   chmod 0644 /etc/claudeoff/server.toml
+elif [ -n "${DATA_DIR_EXPLICIT:-}" ]; then
+  # The unit's write access follows CLAUDEOFF_DATA_DIR (drop-in below), so the existing config must too.
+  sed -i "s|^data_dir = .*|data_dir = \"$DATA_DIR\"|" /etc/claudeoff/server.toml
 fi
 install -m 0755 /tmp/claudeoffd /usr/local/bin/claudeoffd
 install -m 0644 /tmp/claudeoffd.service /etc/systemd/system/claudeoffd.service
@@ -78,8 +81,11 @@ rm -rf /tmp/claudeoffd /tmp/server.toml /tmp/claudeoffd.service /tmp/claudeoff-d
 systemctl daemon-reload
 systemctl enable --quiet claudeoffd
 systemctl restart claudeoffd
-sleep 1
-sleep 2
+# A migration on a slow disk can take a while: wait until the server answers.
+for i in $(seq 1 40); do curl -fsS --max-time 2 http://127.0.0.1:7777/api/v1/health >/dev/null 2>&1 && break; sleep 1; done
 systemctl is-active claudeoffd
 curl -fsS --max-time 5 http://127.0.0.1:7777/api/v1/health && echo
+echo
+echo "Dashboard password: choose it in the browser with this link (shown only while no password is set):"
+runuser -u claudeoff -- /usr/local/bin/claudeoffd dashboard setup-url --config /etc/claudeoff/server.toml || true
 REMOTE

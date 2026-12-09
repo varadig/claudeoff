@@ -58,13 +58,15 @@ type Project struct {
 
 // Device is a registered machine. It never contains the token.
 type Device struct {
-	ID         int64      `json:"id"`
-	Name       string     `json:"name"`
-	OS         string     `json:"os,omitempty"`
-	Arch       string     `json:"arch,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
-	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
-	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	OS   string `json:"os,omitempty"`
+	Arch string `json:"arch,omitempty"`
+	// ClientVersion is the CLI version the machine last reported.
+	ClientVersion string     `json:"client_version,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	LastSeenAt    *time.Time `json:"last_seen_at,omitempty"`
+	RevokedAt     *time.Time `json:"revoked_at,omitempty"`
 }
 
 // Pickup is a pickup.

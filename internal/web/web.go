@@ -2,6 +2,7 @@
 package web
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"embed"
@@ -25,16 +26,28 @@ type Dashboard struct {
 	tmpl       map[string]*template.Template
 	downloads  string // directory of the CLI binaries (uploaded by the deploy script); "" = none
 	enrollMode string // off | window | open | totp, from server.toml
+	retention  int    // days a bundle is kept; 0 = unknown
 	loginFails failLimiter
 }
 
 // SetEnrollmentMode tells the Machines page how self-enrollment is configured.
 func (d *Dashboard) SetEnrollmentMode(m string) { d.enrollMode = m }
 
+// mode is the registration mode in force: the dashboard's choice, else server.toml's.
+func (d *Dashboard) mode(ctx context.Context) string {
+	if m, err := d.store.EnrollmentMode(ctx); err == nil && m != "" {
+		return m
+	}
+	return d.enrollMode
+}
+
+// SetRetentionDays tells the Machines page how long bundles are kept.
+func (d *Dashboard) SetRetentionDays(n int) { d.retention = n }
+
 // New assembles the dashboard.
 func New(st *store.Store, log *slog.Logger, downloads string) (*Dashboard, error) {
 	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}, downloads: downloads}
-	for _, page := range []string{"list", "detail", "projects", "devices", "howto", "login", "error"} {
+	for _, page := range []string{"list", "detail", "projects", "devices", "security", "howto", "login", "setup", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, err
@@ -51,6 +64,8 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /login", d.loginGet)
 	mux.HandleFunc("POST /login", d.loginPost)
+	mux.HandleFunc("GET /setup", d.setupGet)
+	mux.HandleFunc("POST /setup", d.setupPost)
 	mux.HandleFunc("POST /logout", d.logout)
 	mux.HandleFunc("GET /{$}", d.list)
 	mux.HandleFunc("GET /h/{id}", d.detail)
@@ -59,6 +74,8 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("GET /devices", d.devices)
 	mux.HandleFunc("POST /devices/enroll/{action}", d.enrollAction)
 	mux.HandleFunc("POST /devices/{id}/{action}", d.deviceAction)
+	mux.HandleFunc("GET /security", d.security)
+	mux.HandleFunc("POST /security/{action}", d.securityAction)
 	mux.HandleFunc("GET /howto", d.howto)
 	mux.HandleFunc("GET /download/{name}", d.download)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

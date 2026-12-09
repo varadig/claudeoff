@@ -167,8 +167,11 @@ func TestDashboardPasswordCommands(t *testing.T) {
 	if err := dashboardCmd([]string{"passwd", "--data", data}, &out, strings.NewReader("short\n")); err == nil {
 		t.Fatal("a short password must be refused")
 	}
-	if _, out, _ := run(t, "dashboard", "status", "--data", data); !strings.Contains(out, "off") {
+	if _, out, _ := run(t, "dashboard", "status", "--data", data); !strings.Contains(out, "not set") {
 		t.Errorf("status: %q", out)
+	}
+	if _, out, _ := run(t, "dashboard", "setup-url", "--data", data); !strings.Contains(out, "/setup?token=") {
+		t.Errorf("setup-url: %q", out)
 	}
 	if err := dashboardCmd([]string{"passwd", "--data", data}, &out, strings.NewReader("correct horse battery\n")); err != nil {
 		t.Fatal(err)
@@ -176,8 +179,17 @@ func TestDashboardPasswordCommands(t *testing.T) {
 	if _, out, _ := run(t, "dashboard", "status", "--data", data); !strings.Contains(out, "password only") {
 		t.Errorf("status after passwd: %q", out)
 	}
-	run(t, "dashboard", "disable", "--data", data)
-	if _, out, _ := run(t, "dashboard", "status", "--data", data); !strings.Contains(out, "off") {
-		t.Errorf("status after disable: %q", out)
+	if err := dashboardCmd([]string{"passwd", "--user", "gabor", "--data", data}, &out, strings.NewReader("correct horse battery\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := run(t, "dashboard", "status", "--data", data); !strings.Contains(out, "user gabor") {
+		t.Errorf("status with a user name: %q", out)
+	}
+	if err := dashboardCmd([]string{"passwd", "--user", "bad name", "--data", data}, &out, strings.NewReader("correct horse battery\n")); err == nil {
+		t.Error("an invalid user name must be refused")
+	}
+	run(t, "dashboard", "reset", "--data", data)
+	if _, out, _ := run(t, "dashboard", "status", "--data", data); !strings.Contains(out, "not set") {
+		t.Errorf("status after reset: %q", out)
 	}
 }

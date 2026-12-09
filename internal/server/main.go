@@ -32,7 +32,7 @@ Usage:
   claudeoffd enroll open [--ttl 10m] [--count 1]               let machines register themselves (setup script / claudeoff enroll)
   claudeoffd enroll close|status
   claudeoffd totp setup [--reset] [--light] | status | disable          two-factor codes for registering machines (and the dashboard login)
-  claudeoffd dashboard passwd | status | disable             password login for the dashboard (plus a code if totp is set up)
+  claudeoffd dashboard setup-url | passwd [--user NAME] | status | reset    the dashboard user name and password (chosen on first visit; plus a code if totp is set up)
   claudeoffd version
 `
 
@@ -125,6 +125,13 @@ func serve(args []string, stderr io.Writer) error {
 		return err
 	}
 	dash.SetEnrollmentMode(c.Enrollment)
+	dash.SetRetentionDays(c.RetentionDays)
+	if tok, err := st.SetupToken(ctx); err != nil {
+		return err
+	} else if tok != "" {
+		log.Warn("the dashboard has no password yet: open this link to choose one", "url", SetupURL(c.Listen, tok))
+	}
+	go retentionLoop(ctx, st, log, c.RetentionDays)
 	ln, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
@@ -150,6 +157,31 @@ func serve(args []string, stderr io.Writer) error {
 		return err
 	}
 	return nil
+}
+
+// retentionLoop deletes bundles older than retentionDays at startup and then once a day. Only the
+// bundle files go; the handoff records stay, marked as expired on the dashboard.
+func retentionLoop(ctx context.Context, st *store.Store, log *slog.Logger, retentionDays int) {
+	run := func() {
+		n, freed, err := st.PruneBlobs(ctx, time.Now().AddDate(0, 0, -retentionDays))
+		switch {
+		case err != nil:
+			log.Error("retention", "err", err)
+		case n > 0:
+			log.Info("retention: old bundles deleted", "handoffs", n, "freed_mb", freed>>20, "older_than_days", retentionDays)
+		}
+	}
+	run()
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			run()
+		}
+	}
 }
 
 func enroll(args []string, stdout io.Writer) error {

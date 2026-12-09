@@ -1,0 +1,52 @@
+{{define "content"}}
+<h1>Security</h1>
+{{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="notice bad">{{.Error}}</p>{{end}}
+<section class="panel">
+  <h2>Two-factor codes {{if .Enabled}}<span class="badge ok">on</span>{{else}}<span class="badge">off</span>{{end}}</h2>
+  <p>When on, registering a machine and logging in to this dashboard (if it has a password) need a 6-digit code from an authenticator app.</p>
+  {{if .Enabled}}
+    <form method="post" action="/security/disable">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <p><label>Current code, to turn them off<br><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required></label></p>
+      <button type="submit" class="secondary">Turn off two-factor codes</button>
+    </form>
+  {{else if .Secret}}
+    <ol class="steps">
+      <li>Scan this with your authenticator app (Google Authenticator, 1Password, Authy, …):
+        {{if .QR}}<p><img src="{{.QR}}" width="256" height="256" alt="QR code for the authenticator app"></p>{{end}}
+        Or enter it by hand: <code>{{.Secret}}</code>
+      </li>
+      <li>Type the current code to confirm it works. Nothing is turned on before that, so a typo cannot lock you out.
+        <form method="post" action="/security/enable">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <p><input type="text" name="code" aria-label="Code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus></p>
+          <button type="submit">Turn on</button>
+        </form>
+      </li>
+    </ol>
+    <form method="post" action="/security/cancel"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="secondary">Cancel</button></form>
+  {{else}}
+    <form method="post" action="/security/start"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Set up two-factor codes</button></form>
+  {{end}}
+</section>
+<section class="panel">
+  <h2>Registering machines</h2>
+  <form method="post" action="/security/mode">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{range .Modes}}<p><label><input type="radio" name="mode" value="{{.Value}}" {{if eq $.Mode .Value}}checked{{end}}> {{.Label}}</label></p>{{end}}
+    <button type="submit">Save</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>Dashboard user name and password</h2>
+  <form method="post" action="/security/password">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <p><label>User name<br><input type="text" name="username" value="{{.User}}" autocomplete="username" pattern="[A-Za-z0-9._@\-]{1,64}"></label></p>
+    <p><label>Current password<br><input type="password" name="current" autocomplete="current-password" required></label></p>
+    <p><label>New password (at least {{.MinLen}} characters)<br><input type="password" name="password" autocomplete="new-password" minlength="{{.MinLen}}" required></label></p>
+    <p><label>Repeat it<br><input type="password" name="password2" autocomplete="new-password" minlength="{{.MinLen}}" required></label></p>
+    <button type="submit">Change password</button>
+  </form>
+</section>
+{{end}}

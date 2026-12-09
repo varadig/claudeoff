@@ -94,11 +94,11 @@
 
 <details class="panel">
   <summary>Set up a new computer</summary>
-  <p>The <a href="/devices">Machines</a> page has the exact commands, including a one-line installer for Windows. In short:</p>
+  <p>The <a href="/devices">Machines</a> page (<code>http://{{.Host}}/devices</code>) has the exact commands, including a one-line installer for Windows. In short:</p>
   <ol class="steps">
-    <li>On the server, create a token: <code>sudo -u claudeoff claudeoffd device add &lt;name&gt; --config /etc/claudeoff/server.toml</code></li>
-    <li>Install <code>claudeoff</code> on the computer (download from the Machines page).</li>
-    <li>Log in once: <code>claudeoff login http://{{.Host}} &lt;token&gt;</code></li>
+    <li>On the <a href="/devices">Machines</a> page press <b>Add a machine</b>: it shows a pairing code and the command to paste on the new computer.</li>
+    <li>Paste it in a terminal (PowerShell on Windows). It installs <code>claudeoff</code>, finds this server and registers the computer.</li>
+    <li>Something wrong on a computer? Run <code>claudeoff doctor</code>: it checks everything and says what to do.</li>
   </ol>
 </details>
 
@@ -111,7 +111,8 @@
     <dt>Computers</dt><dd><code>claudeoffd device list</code>, <code>device add &lt;name&gt;</code>, <code>device revoke &lt;name&gt;</code> (run as the <code>claudeoff</code> user with <code>--config /etc/claudeoff/server.toml</code>).</dd>
     <dt>Settings</dt><dd><code>/etc/claudeoff/server.toml</code> (listen address, data directory, upload size limit). Restart after changing it.</dd>
     <dt>Data</dt><dd>Everything lives in the data directory from the settings: a database (<code>claudeoff.db</code>) and the uploaded bundles (<code>blobs/</code>). To back it up, stop the service and copy that directory.</dd>
-    <dt>Update</dt><dd>Run <code>scripts/deploy-pi.sh &lt;user@server&gt;</code> from a clone of the repository. It rebuilds and reinstalls, keeping your settings and data.</dd>
+    <dt>Update</dt><dd>Run the installer again on the server: <code>curl -fsSL https://github.com/varadig/claudeoff/releases/latest/download/install-server.sh | sudo bash</code>. It keeps your settings and data.</dd>
+    <dt>Disk</dt><dd>Bundles are deleted after <code>retention_days</code> (default 90); the Machines page shows the free space.</dd>
   </dl>
 </details>
 
@@ -119,7 +120,7 @@
   <summary>Something does not work</summary>
   <dl class="defs">
     <dt>&ldquo;server not reachable&rdquo;</dt><dd>The computer cannot resolve <code>{{.Host}}</code> or is not on the home network. Check the name in a browser; on Windows the setup script can add a hosts entry.</dd>
-    <dt>&ldquo;unknown or revoked token&rdquo;</dt><dd>The token was revoked or mistyped. Create a new one on the server and log in again.</dd>
+    <dt>&ldquo;unknown or revoked token&rdquo;</dt><dd>The computer was revoked, or the server was reinstalled. Press <b>Add a machine</b> on the Machines page and run the command on that computer again.</dd>
     <dt>pull says the session differs locally</dt><dd>You continued the same conversation on this computer too. Use <code>--force</code> to replace it (your copy is kept as <code>.bak</code>).</dd>
     <dt>&ldquo;I don&rsquo;t know where the project is&rdquo;</dt><dd>Use <code>--into &lt;folder&gt;</code> once, or <code>claudeoff map &lt;project-key&gt; &lt;folder&gt;</code> to remember it.</dd>
     <dt>claude is not found</dt><dd>Install Claude Code, or run the printed <code>claude --resume &lt;id&gt;</code> command yourself in the project folder.</dd>

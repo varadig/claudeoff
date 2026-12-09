@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/skip2/go-qrcode"
@@ -76,7 +75,7 @@ func totpCmd(args []string, stdout io.Writer, stdin io.Reader) error {
 			// ToSmallString(true) suits the usual dark terminal; --light flips it.
 			fmt.Fprintln(stdout, qr.ToSmallString(!light))
 		}
-		fmt.Fprintf(stdout, "Or enter it by hand:\n  Secret: %s\n  Link:   %s\n\n", groupSecret(secret), uri)
+		fmt.Fprintf(stdout, "Or enter it by hand:\n  Secret: %s\n  Link:   %s\n\n", totp.Group(secret), uri)
 		fmt.Fprint(stdout, "Type the current 6-digit code to confirm it works: ")
 		line, _ := bufio.NewReader(stdin).ReadString('\n')
 		if _, ok := totp.Verify(secret, line, time.Now()); !ok {
@@ -90,13 +89,4 @@ func totpCmd(args []string, stdout io.Writer, stdin io.Reader) error {
 		return fmt.Errorf("unknown subcommand: totp %s", sub)
 	}
 	return nil
-}
-
-func groupSecret(s string) string {
-	var parts []string
-	for len(s) > 4 {
-		parts = append(parts, s[:4])
-		s = s[4:]
-	}
-	return strings.Join(append(parts, s), " ")
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"strings"
@@ -14,13 +15,25 @@ import (
 	"github.com/varadig/claudeoff/internal/store"
 )
 
-// dashboardCmd manages the dashboard login. Until a password is set the dashboard is open to the LAN.
+// dashboardCmd manages the dashboard login. Until a password is set the dashboard shows only the setup page.
 func dashboardCmd(args []string, stdout io.Writer, stdin io.Reader) error {
 	if len(args) == 0 {
-		return errors.New("missing subcommand: dashboard passwd|status|disable")
+		return errors.New("missing subcommand: dashboard passwd [--user NAME]|status|setup-url|reset")
 	}
 	sub := args[0]
-	c, _, err := loadFlags("dashboard "+sub, args[1:])
+	user, rest := "", []string{}
+	for i := 1; i < len(args); i++ {
+		switch {
+		case args[i] == "--user" && i+1 < len(args):
+			user = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--user="):
+			user = strings.TrimPrefix(args[i], "--user=")
+		default:
+			rest = append(rest, args[i])
+		}
+	}
+	c, _, err := loadFlags("dashboard "+sub, rest)
 	if err != nil {
 		return err
 	}
@@ -34,6 +47,16 @@ func dashboardCmd(args []string, stdout io.Writer, stdin io.Reader) error {
 	}
 	defer st.Close()
 	switch sub {
+	case "setup-url":
+		tok, err := st.SetupToken(ctx)
+		if err != nil {
+			return err
+		}
+		if tok == "" {
+			fmt.Fprintln(stdout, "The dashboard password is already set. To choose a new one: claudeoffd dashboard passwd")
+			return nil
+		}
+		fmt.Fprintln(stdout, SetupURL(c.Listen, tok))
 	case "status":
 		hash, err := st.DashboardPasswordHash(ctx)
 		if err != nil {
@@ -42,17 +65,19 @@ func dashboardCmd(args []string, stdout io.Writer, stdin io.Reader) error {
 		secret, _ := st.TOTPSecret(ctx)
 		switch {
 		case hash == "":
-			fmt.Fprintln(stdout, "Dashboard login: off (anyone on the local network can open the dashboard)")
+			fmt.Fprintln(stdout, "Dashboard password: not set yet (the dashboard shows only the setup page; see: claudeoffd dashboard setup-url)")
 		case secret == "":
-			fmt.Fprintln(stdout, "Dashboard login: password only (run claudeoffd totp setup to add a code)")
+			u, _ := st.DashboardUser(ctx)
+			fmt.Fprintf(stdout, "Dashboard login: user %s, password only (run claudeoffd totp setup to add a code)\n", u)
 		default:
-			fmt.Fprintln(stdout, "Dashboard login: password + authenticator code")
+			u, _ := st.DashboardUser(ctx)
+			fmt.Fprintf(stdout, "Dashboard login: user %s, password + authenticator code\n", u)
 		}
-	case "disable":
+	case "reset", "disable":
 		if err := st.ClearDashboardPassword(ctx); err != nil {
 			return err
 		}
-		fmt.Fprintln(stdout, "Dashboard login turned off; all login sessions ended.")
+		fmt.Fprintln(stdout, "Dashboard password removed; all login sessions ended. The dashboard shows only the setup page until a new one is chosen (claudeoffd dashboard setup-url).")
 	case "passwd":
 		pw, err := readNewPassword(stdout, stdin)
 		if err != nil {
@@ -62,10 +87,15 @@ func dashboardCmd(args []string, stdout io.Writer, stdin io.Reader) error {
 		if err != nil {
 			return err
 		}
-		if err := st.SetDashboardPasswordHash(ctx, hash); err != nil {
+		if user == "" {
+			if user, err = st.DashboardUser(ctx); err != nil {
+				return err
+			}
+		}
+		if err := st.SetDashboardCredentials(ctx, user, hash); err != nil {
 			return err
 		}
-		fmt.Fprintln(stdout, "Dashboard password set; all earlier login sessions ended.")
+		fmt.Fprintf(stdout, "Dashboard login set (user name: %s); all earlier login sessions ended.\n", user)
 	default:
 		return fmt.Errorf("unknown subcommand: dashboard %s", sub)
 	}
@@ -116,4 +146,17 @@ func readNewPassword(stdout io.Writer, stdin io.Reader) (string, error) {
 		}
 	}
 	return pw, nil
+}
+
+// SetupURL is the address of the first-run page, with the host name as seen from the LAN.
+func SetupURL(listen, token string) string {
+	_, port, _ := net.SplitHostPort(listen)
+	host, _ := os.Hostname()
+	if host == "" {
+		host = "<server-address>"
+	}
+	if port == "" || port == "80" {
+		return "http://" + host + "/setup?token=" + token
+	}
+	return "http://" + host + ":" + port + "/setup?token=" + token
 }

@@ -11,7 +11,7 @@ max_upload_mb = 512
 max_unpacked_mb = 4096
 
 # How machines may register themselves (setup script / claudeoff enroll):
-#   "window" - only while a window is open (dashboard Machines page, or `claudeoffd enroll open`)
+#   "window" - only with a pairing code from the dashboard (Machines page), or while `claudeoffd enroll open` is active
 #   "open"   - any machine on the local network, any time (convenient, less safe)
 #   "totp"   - any time, but only with a valid authenticator code (`claudeoffd totp setup` first)
 #   "off"    - never; create tokens by hand with `claudeoffd device add`

@@ -66,6 +66,16 @@ func Verify(secret, code string, now time.Time) (step int64, ok bool) {
 	return 0, false
 }
 
+// Group splits a secret into blocks of four for easier typing by hand.
+func Group(s string) string {
+	var parts []string
+	for len(s) > 4 {
+		parts = append(parts, s[:4])
+		s = s[4:]
+	}
+	return strings.Join(append(parts, s), " ")
+}
+
 // URI is the otpauth:// link authenticator apps import (also what a QR code would carry).
 func URI(issuer, account, secret string) string {
 	v := url.Values{"secret": {secret}, "issuer": {issuer}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}

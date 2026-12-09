@@ -68,8 +68,9 @@ func (s *Server) Handler(dashboard http.Handler) http.Handler {
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	secret, _ := s.store.TOTPSecret(r.Context())
+	pairing, _ := s.store.PairingState(r.Context())
 	writeJSON(w, http.StatusOK, protocol.Health{
-		EnrollCodeRequired: secret != "",
+		EnrollCodeRequired: secret != "" || pairing.Active,
 		Service:            protocol.ServiceName, Version: version.Version, APIVersion: protocol.APIVersion,
 		UptimeSec: int64(time.Since(s.started).Seconds()),
 	})

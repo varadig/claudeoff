@@ -80,11 +80,12 @@ func (s *Store) DeviceByToken(ctx context.Context, token string) (protocol.Devic
 	return s.scanDevice(s.db.QueryRowContext(ctx, deviceCols+` WHERE token_hash = ? AND revoked_at IS NULL`, HashToken(token)))
 }
 
-// TouchDevice updates the last activity and (if known) the OS / architecture.
-func (s *Store) TouchDevice(ctx context.Context, id int64, os, arch string) error {
+// TouchDevice updates the last activity and (if known) the OS, architecture and CLI version.
+func (s *Store) TouchDevice(ctx context.Context, id int64, os, arch, version string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen_at = ?,
-		os = CASE WHEN ? <> '' THEN ? ELSE os END, arch = CASE WHEN ? <> '' THEN ? ELSE arch END WHERE id = ?`,
-		ms(s.now()), os, os, arch, arch, id)
+		os = CASE WHEN ? <> '' THEN ? ELSE os END, arch = CASE WHEN ? <> '' THEN ? ELSE arch END,
+		client_version = CASE WHEN ? <> '' THEN ? ELSE client_version END WHERE id = ?`,
+		ms(s.now()), os, os, arch, arch, version, version, id)
 	return err
 }
 
@@ -163,7 +164,7 @@ func (s *Store) Devices(ctx context.Context) ([]protocol.Device, error) {
 	return out, rows.Err()
 }
 
-const deviceCols = `SELECT id, name, os, arch, created_at, last_seen_at, revoked_at FROM devices`
+const deviceCols = `SELECT id, name, os, arch, created_at, last_seen_at, revoked_at, client_version FROM devices`
 
 type scanner interface{ Scan(...any) error }
 
@@ -171,7 +172,7 @@ func (s *Store) scanDevice(r scanner) (protocol.Device, error) {
 	var d protocol.Device
 	var created int64
 	var seen, revoked sql.NullInt64
-	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.Arch, &created, &seen, &revoked)
+	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.Arch, &created, &seen, &revoked, &d.ClientVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return d, ErrNotFound
 	}

@@ -160,3 +160,45 @@ func TestHealthAdvertisesCode(t *testing.T) {
 		t.Fatal("secret set: health must say a code is required")
 	}
 }
+
+func TestEnrollWithPairingCode(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	lan := "192.168.1.20:5000"
+	secret, _ := totp.NewSecret()
+	e.st.SetTOTPSecret(ctx, secret) // an authenticator code is NOT needed with a pairing code
+	srv := New(e.st, slog.New(slog.NewJSONHandler(e.logs, nil)), Options{MaxUploadBytes: 1 << 20, MaxUnpackedSize: 4 << 20, Enrollment: EnrollWindow})
+	h := srv.Handler(nil)
+	do := func(name, code string) (int, protocol.EnrollResponse) {
+		w := (&env{t: e.t, st: e.st, h: h, token: e.token, logs: e.logs}).do("POST", "/api/v1/enroll",
+			strings.NewReader(`{"name":"`+name+`","code":"`+code+`"}`), "application/json", lan, false)
+		var out protocol.EnrollResponse
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	if c, _ := do("a", "12345678"); c != http.StatusUnauthorized {
+		t.Fatalf("no pairing code exists: %d", c)
+	}
+	code, err := e.st.CreatePairing(ctx, time.Minute, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := do("a", "00000000"); c != http.StatusUnauthorized {
+		t.Fatalf("wrong code: %d", c)
+	}
+	c, res := do("laptop", code)
+	if c != http.StatusOK || res.Token == "" {
+		t.Fatalf("pairing: %d %+v", c, res)
+	}
+	if c, _ := do("second", code); c != http.StatusUnauthorized {
+		t.Fatalf("a pairing code is single use: %d", c)
+	}
+	// A name that cannot be registered gives the slot back.
+	code, _ = e.st.CreatePairing(ctx, time.Minute, 1)
+	if c, _ := do("bad name!", code); c != http.StatusBadRequest {
+		t.Fatalf("invalid name: %d", c)
+	}
+	if c, _ := do("ok-name", code); c != http.StatusOK {
+		t.Fatalf("the slot was not restored: %d", c)
+	}
+}

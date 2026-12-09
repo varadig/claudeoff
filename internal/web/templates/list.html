@@ -28,6 +28,8 @@
   {{if .Filtered}}<a class="reset" href="/">Clear filters</a>{{end}}
 </form>
 
+{{if .DiskWarn}}<p class="notice bad">{{.DiskWarn}}</p>{{end}}
+
 {{if not .Handoffs}}
   <p class="empty">{{if .Filtered}}No handoffs match the filters.{{else}}No handoffs yet. On a work machine run: <code>claudeoff push</code>{{end}}</p>
 {{end}}

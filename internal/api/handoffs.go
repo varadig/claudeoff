@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/varadig/claudeoff/internal/bundle"
@@ -46,10 +47,18 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the second part must be `bundle`")
 		return
 	}
+	if need := uploadNeed(r.ContentLength); need > 0 {
+		if d := s.store.Blobs.Disk(); d.Total > 0 && d.Free < need {
+			writeError(w, http.StatusInsufficientStorage, fmt.Sprintf("the server's disk is almost full (%d MB free, %d MB needed): free some space or lower retention_days in server.toml", d.Free>>20, need>>20))
+			return
+		}
+	}
 	pending, err := s.store.Blobs.Receive(part, s.opt.MaxUploadBytes, m.BundleSHA256)
 	if err != nil {
 		var mbe *http.MaxBytesError
 		switch {
+		case errors.Is(err, syscall.ENOSPC):
+			writeError(w, http.StatusInsufficientStorage, "the server's disk is full: free some space or lower retention_days in server.toml")
 		case errors.Is(err, store.ErrTooLarge), errors.As(err, &mbe):
 			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the bundle exceeds the allowed size (%d MB)", s.opt.MaxUploadBytes>>20))
 		case errors.Is(err, store.ErrChecksum):
@@ -95,6 +104,15 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 	s.log.Info("new handoff", "id", id, "session", m.SessionID, "project", m.Git.ProjectKey,
 		"size", m.BundleSize, "warnings", len(m.Warnings), "superseded", len(sup))
 	writeJSON(w, http.StatusCreated, protocol.CreateResponse{ID: id, Superseded: sup, Warnings: m.Warnings})
+}
+
+// diskReserve is kept free besides the upload itself (database, WAL, other uploads).
+const diskReserve = 64 << 20
+
+// uploadNeed is the free space an upload of the given request size requires; a negative length
+// (chunked) still needs the reserve.
+func uploadNeed(contentLength int64) int64 {
+	return max(contentLength, 0) + diskReserve
 }
 
 func validateBundle(p *store.Pending, sessionID string, max int64) (bundle.Info, error) {

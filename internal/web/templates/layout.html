@@ -14,6 +14,7 @@
     <a href="/" {{if eq .Nav "list"}}aria-current="page"{{end}}>Handoffs</a>
     <a href="/projects" {{if eq .Nav "projects"}}aria-current="page"{{end}}>Projects</a>
     <a href="/devices" {{if eq .Nav "devices"}}aria-current="page"{{end}}>Machines</a>
+    <a href="/security" {{if eq .Nav "security"}}aria-current="page"{{end}}>Security</a>
     <a href="/howto" {{if eq .Nav "howto"}}aria-current="page"{{end}}>How to</a>
   </nav>
   <form class="logout" id="logout" method="post" action="/logout" hidden><button type="submit" class="secondary">Log out</button></form>{{end}}

@@ -29,9 +29,42 @@ uncommitted changes or unpushed commits are shown as warnings in the CLI and on 
 
 ## Install the server (Banana Pi / any Linux box)
 
+**From the computer you are sitting at** (the simplest way; needs SSH access to the server, `ssh.exe` ships
+with Windows 10/11): run the setup script of the section "Add a machine" below, without a server around. When
+it finds none on the network it offers to install one: it asks for the server's SSH address (`user@host`, root
+or a sudo user), the dashboard port (default 7777) and an optional name for port 80 such as `coff.lan`, and runs
+the server installer on that machine in a single SSH connection. The installer then asks, on that terminal,
+for the dashboard user name and password (this script never sees them), opens the port in `ufw` for your
+network, optionally puts Caddy in front under the chosen name, and lets this computer register itself right
+away. Without a release on GitHub (`git tag v0.x.y && git push origin v0.x.y`) there is nothing to download, so
+that is a prerequisite.
+
+**On the server itself** (needs systemd, curl and root):
+
 ```bash
-scripts/deploy-pi.sh root@<server-address>
+curl -fsSL https://github.com/varadig/claudeoff/releases/latest/download/install-server.sh | sudo bash
 ```
+
+The installer downloads the release for the server's processor (checked against `SHA256SUMS`), creates the
+`claudeoff` user, the data directory and the systemd service, offers to name the machine `coff` and install
+avahi so that `http://coff.local:7777` works on every computer without any DNS setup, starts the service
+and **asks for the dashboard user name and password** (typed on the server; the password goes to
+`claudeoffd` through a pipe, never onto a command line). The dashboard shows nothing without that login.
+Without a terminal (unattended install) set `CLAUDEOFF_ADMIN_USER` and `CLAUDEOFF_ADMIN_PASSWORD`; with
+neither, the installer prints a one-time setup link instead, where you choose them in the browser (it can
+be shown again with `sudo -u claudeoff claudeoffd dashboard setup-url`). Run the same command again to
+update the server later; your data, login and `server.toml` stay. It is the only time the server talks to the
+internet; the running server never makes an outgoing connection. Options: `CLAUDEOFF_VERSION=v0.2.0`,
+`CLAUDEOFF_DATA_DIR=/mnt/disk/claudeoff` (e.g. a USB disk), `CLAUDEOFF_HOSTNAME=coff` (or `no`),
+`CLAUDEOFF_PORT=7777`, `CLAUDEOFF_DOMAIN=coff.lan` (Caddy on port 80, LAN only; an existing Caddyfile only gets
+one `import` line after a backup, and the change is undone if Caddy rejects it).
+
+Bundles older than `retention_days` (default 90) are deleted from the disk; the handoff entries stay in the
+dashboard. The dashboard warns when the disk is nearly full, and uploads are refused with a clear message
+when there is no room.
+
+Advanced: `scripts/deploy-pi.sh root@<server-address>` builds from a clone of this repository (needs Go)
+and installs over SSH. It prints the same setup link.
 
 The script cross-compiles for the server's architecture (`uname -m`), creates a `claudeoff` system user and
 the data directory (`/var/lib/claudeoff`, or `CLAUDEOFF_DATA_DIR=/path` e.g. for a USB disk), installs a
@@ -44,19 +77,20 @@ reverse-proxy block that serves the dashboard under a LAN name such as `coff.lan
 No token to copy: the setup script finds the server on the network, installs `claudeoff` and registers the
 machine itself.
 
-1. On the dashboard open **Machines** and press **Allow one new machine** (or on the server:
-   `sudo -u claudeoff claudeoffd enroll open --config /etc/claudeoff/server.toml`). Registration then
-   stays open for 10 minutes and accepts exactly one machine.
-2. On the new machine:
+1. On the dashboard open **Machines** and press **Add a machine**. It shows a pairing code (8 digits, valid
+   10 minutes, for one machine) and the commands with the code already in them.
+2. Paste the command on the new machine:
    - **macOS / Linux** (Terminal, not with sudo):
      ```bash
-     curl -fsSL http://coff.lan/download/setup.sh | bash
+     curl -fsSL http://coff.local:7777/download/setup.sh | bash -s -- --code 12345678
      ```
    - **Windows** (PowerShell, not as administrator):
      ```powershell
-     & ([scriptblock]::Create((irm http://coff.lan/download/setup.ps1)))
+     & ([scriptblock]::Create((irm http://coff.local:7777/download/setup.ps1))) -Code 12345678
      ```
-   Or from a clone of this repo: `bash scripts/setup.sh` / `scripts\setup.ps1`.
+   Or from a clone of this repo: `bash scripts/setup.sh` / `scripts\setup.ps1`. At the end the script offers the
+   automatic push hook (`claudeoff setup`). If something is wrong on a machine, `claudeoff doctor` checks the
+   login, connection, clock, versions, git, Claude Code, hook and short command, and says what to do.
 
 The script looks for the server by name (`cloff.lan`, `coff.lan`, `cloff.local`), then scans the local
 /24 for a claudeoff server (ports 7777 and 80). A server found by scanning has to be confirmed, because
@@ -67,26 +101,30 @@ Registration is controlled by `enrollment` in `server.toml`:
 
 | value | meaning |
 | --- | --- |
-| `"window"` (default) | only while a window is open (dashboard button or `claudeoffd enroll open [--ttl 10m] [--count 1]`) |
+| `"window"` (default) | only with a pairing code made on the Machines page (or while a window is open: `claudeoffd enroll open [--ttl 10m] [--count 1]`) |
 | `"open"` | any machine on the local network can register at any time (rate-limited) |
-| `"totp"` | any time, but only with a valid two-factor code (needs `claudeoffd totp setup`) |
+| `"totp"` | any time, but only with a valid two-factor code (set it up on the Security page) |
 | `"off"` | no self-registration; use `claudeoffd device add <name>` and `claudeoff login <server> <token>` |
+
+The mode, the dashboard password and two-factor codes are changed on the dashboard's **Security** page; a mode
+chosen there overrides `server.toml`.
 
 ### Two-factor codes and the dashboard login
 
 ```bash
 sudo -u claudeoff claudeoffd totp setup --config /etc/claudeoff/server.toml       # prints a QR code to scan with an authenticator app (--light on a light terminal)
-sudo -u claudeoff claudeoffd dashboard passwd --config /etc/claudeoff/server.toml # password login for the dashboard
+sudo -u claudeoff claudeoffd dashboard passwd [--user NAME] --config /etc/claudeoff/server.toml # change the dashboard user name / password from the terminal
 ```
 
 - **TOTP** (standard 6-digit codes, any authenticator app). Once set up, registering a machine needs a
   code in every mode (the setup scripts ask for it), in addition to the window if the mode is `"window"`.
   Setup is saved only after you type a valid code, so a typo cannot lock you out. Each code works once, and
   five wrong codes a minute lock registration for the rest of that minute.
-- **Dashboard login**: without a password the dashboard is open to the whole LAN (it shows session
-  contents). With one, every page needs a login (password, plus a code if TOTP is set up; sessions last 7
-  days). The CLI/API keep using their tokens; the setup scripts and CLI downloads stay public so new machines
-  can fetch them. `claudeoffd dashboard disable` and `claudeoffd totp disable` turn them off again.
+- **Dashboard login**: the dashboard always needs a login (it shows session contents): user name and
+  password, plus a code if TOTP is set up; sessions last 7 days. Dashboards set up before user names existed
+  use the user name `admin`. The CLI/API keep using their tokens; the setup scripts and CLI downloads stay public so new machines
+  can fetch them. `claudeoffd dashboard reset` removes the password (the dashboard then shows only the setup
+  page until a new one is chosen); `claudeoffd totp disable` turns the codes off.
 - The same TOTP secret protects both, and a code is single-use: after you log in, registering a machine in
   the same 30 seconds needs the next code.
 - Passwords are stored as salted PBKDF2-SHA256 hashes. The TOTP secret has to be stored readable (the server

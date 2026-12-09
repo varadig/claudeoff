@@ -1,0 +1,22 @@
+{{define "content"}}
+<h1>First-time setup</h1>
+<section class="panel login">
+{{if .Unlocked}}
+  <p>Choose a user name and a password for this dashboard. It protects every handoff (they contain your sessions) and the machine registration.</p>
+  {{if .Error}}<p class="notice bad">{{.Error}}</p>{{end}}
+  <form method="post" action="/setup">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="token" value="{{.Token}}">
+    <p><label>User name<br><input type="text" name="username" value="admin" autocomplete="username" pattern="[A-Za-z0-9._@\-]{1,64}" required autofocus></label></p>
+    <p><label>Password (at least {{.MinLen}} characters)<br><input type="password" name="password" autocomplete="new-password" minlength="{{.MinLen}}" required></label></p>
+    <p><label>Repeat it<br><input type="password" name="password2" autocomplete="new-password" minlength="{{.MinLen}}" required></label></p>
+    <button type="submit">Save and continue</button>
+  </form>
+{{else}}
+  <p>This server has no dashboard password yet, so nothing is shown until it is set.</p>
+  <p>Open the <b>setup link</b> printed by the installer (it ends in <code>/setup?token=…</code>), or run this on the server to see it again:</p>
+  <p><code>sudo -u claudeoff claudeoffd dashboard setup-url</code></p>
+  {{if .Error}}<p class="notice bad">{{.Error}}</p>{{end}}
+{{end}}
+</section>
+{{end}}

@@ -22,6 +22,7 @@ type listPage struct {
 	Warnings   []string
 	Statuses   []string
 	Filtered   bool
+	DiskWarn   string
 }
 
 var sinceOptions = map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}
@@ -60,7 +61,7 @@ func (d *Dashboard) list(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
-	p := listPage{Title: "Handoffs", Nav: "list", F: f, Handoffs: l.Handoffs, Devices: devs, Projects: projs,
+	p := listPage{DiskWarn: d.diskWarning(), Title: "Handoffs", Nav: "list", F: f, Handoffs: l.Handoffs, Devices: devs, Projects: projs,
 		Warnings: []string{"NO_GIT", "NO_GITHUB_REMOTE", "DIRTY_TREE", "UNPUSHED", "SESSION_ACTIVE", "VERSION_MISMATCH"},
 		Statuses: []string{"waiting", "picked", "superseded", "archived"}}
 	for _, v := range f {
@@ -150,8 +151,14 @@ func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
 		d.internal(w, r, err)
 		return
 	}
+	pair, err := d.store.PairingState(r.Context())
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
 	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Machines", "Nav": "devices", "Devices": ds,
-		"Downloads": d.listDownloads(), "Host": r.Host, "CSRF": csrfToken(w, r), "Enroll": win, "EnrollMode": d.enrollMode,
+		"ServerOld": serverOlderThan(ds), "Disk": d.store.Blobs.Disk(), "Retention": d.retention, "DiskWarn": d.diskWarning(),
+		"Downloads": d.listDownloads(), "Host": r.Host, "CSRF": csrfToken(w, r), "Enroll": win, "Pairing": pair, "EnrollMode": d.mode(r.Context()),
 		"Notice": notices[r.URL.Query().Get("notice")]})
 }
 
@@ -165,7 +172,7 @@ var notices = map[string]string{
 	"deleted":     "Machine deleted.",
 	"in-use":      "Cannot delete: the machine still has handoffs or pickups. It stays revoked.",
 	"not-revoked": "Revoke the machine first; only revoked machines can be deleted.",
-	"opened":      "Enrollment is open: run the setup script on the new machine now.",
+	"opened":      "Pairing code created: run the command on the new machine now.",
 	"closed":      "Enrollment closed.",
 }
 
@@ -183,14 +190,19 @@ func (d *Dashboard) enrollAction(w http.ResponseWriter, r *http.Request) {
 	var err error
 	notice := ""
 	switch r.PathValue("action") {
-	case "open":
-		if d.enrollMode != "window" {
-			d.fail(w, r, http.StatusConflict, "Enrollment windows are only used when enrollment = \"window\" in server.toml.")
+	case "pair":
+		if d.mode(r.Context()) == "off" {
+			d.fail(w, r, http.StatusConflict, "Self-registration is switched off (enrollment = \"off\" in server.toml).")
 			return
 		}
-		err, notice = d.store.OpenEnrollment(r.Context(), enrollWindowTTL, enrollWindowCount), "opened"
+		_, err = d.store.CreatePairing(r.Context(), enrollWindowTTL, enrollWindowCount)
+		notice = "opened"
 	case "close":
-		err, notice = d.store.CloseEnrollment(r.Context()), "closed"
+		err = d.store.CloseEnrollment(r.Context())
+		if err == nil {
+			err = d.store.ClosePairing(r.Context())
+		}
+		notice = "closed"
 	default:
 		d.fail(w, r, http.StatusNotFound, "No such page.")
 		return

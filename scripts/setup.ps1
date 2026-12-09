@@ -8,9 +8,12 @@
 # What it does (idempotent, can be run repeatedly):
 #   1. finds the claudeoff server on the local network (-Server, well-known names, then a subnet scan)
 #      and asks you to confirm a server it found by scanning
+#      If there is none, it offers to install one on another computer (e.g. a Raspberry Pi) over SSH: it asks
+#      for the address, the port and an optional name, and runs the server installer there (-InstallServer
+#      skips the search).
 #   2. downloads claudeoff.exe from that server into %LOCALAPPDATA%\claudeoff\bin and adds it to the user PATH
 #   3. registers this machine on the server (claudeoff enroll) and logs in; the server must allow it:
-#      press "Allow one new machine" on its dashboard (Machines page) just before, and have your
+#      press "Add a machine" on its dashboard (Machines page) just before: it shows a pairing code and the command with it (-Code); have your
 #      authenticator app ready if the server uses two-factor codes. -Token skips this
 #      and logs in with a token you created on the server by hand.
 #   4. checks that git and claude are present, and lists the handoffs available to pick up
@@ -21,7 +24,8 @@ param(
     [string]$Server = "",
     [string]$Token = "",
     [string]$Name = "",
-    [string]$Code = ""
+    [string]$Code = "",
+    [switch]$InstallServer
 )
 
 $ErrorActionPreference = "Stop"
@@ -74,6 +78,40 @@ function Find-Server {
     return $found[0]
 }
 
+# Installs the server on another computer (e.g. a Raspberry Pi) over SSH, running the server installer there in
+# one connection: that installer asks for the dashboard user name and password on its own terminal, so this
+# script never sees them. It leaves one registration slot open, so this script registers this machine without a code.
+function Install-ServerOverSsh {
+    if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
+        Warn "ssh is not available (Settings > Apps > Optional features > OpenSSH Client)."; return $null
+    }
+    if (-not $InstallServer) {
+        $answer = Read-Host "  No claudeoff server found. Install one now on another computer (a Raspberry Pi or any Linux machine you can SSH into)? [y/N]"
+        if ($answer -notmatch '^(y|yes)$') { return $null }
+    }
+    $target = (Read-Host "  SSH address of that computer (user@host or just host; the user defaults to root)").Trim()
+    if ($target -notmatch '^[A-Za-z0-9._@-]+$') { Warn "That is not a valid SSH address."; return $null }
+    if ($target -notmatch '@') { $target = "root@$target" }
+    $hostName = $target.Substring($target.IndexOf('@') + 1)
+    $port = (Read-Host "  Port for the dashboard [7777]").Trim()
+    if (-not $port) { $port = "7777" }
+    if ($port -notmatch '^[0-9]+$') { Warn "The port must be a number."; return $null }
+    $domain = (Read-Host "  Optional name for the dashboard on port 80, such as coff.lan (Enter = none; needs a DNS entry in your router)").Trim()
+    if ($domain -and $domain -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') { Warn "That is not a valid name."; return $null }
+    $url = if ($env:CLAUDEOFF_INSTALLER_URL) { $env:CLAUDEOFF_INSTALLER_URL } else { "https://github.com/varadig/claudeoff/releases/latest/download/install-server.sh" }
+    $dom = if ($domain) { $domain } else { "no" }
+    $rcmd = 'if [ $(id -u) = 0 ]; then S=; else S=sudo; fi; curl -fsSL URL | $S env CLAUDEOFF_PORT=PORT CLAUDEOFF_DOMAIN=DOM CLAUDEOFF_OPEN_ENROLLMENT=1 bash'
+    $rcmd = $rcmd.Replace('URL', $url).Replace('PORT', $port).Replace('DOM', $dom)
+    Say "Installing the server on $target (you may be asked for the SSH password, then for the dashboard user name and password)"
+    & ssh -t $target $rcmd
+    if ($LASTEXITCODE -ne 0) { Warn "The installation on $target did not finish."; return $null }
+    $found = "http://${hostName}:$port"
+    if ($domain -and (Test-Claudeoff "http://$domain")) { $found = "http://$domain" }
+    if (-not (Test-Claudeoff $found)) { Warn "The server was installed but does not answer at $found from here (a firewall in between?)."; return $null }
+    Ok "server installed: $found"
+    return $found
+}
+
 Say "Looking for the claudeoff server"
 if ($Server) {
     if ($Server -notmatch '://') { $Server = "http://$Server" }
@@ -81,8 +119,9 @@ if ($Server) {
     if (-not (Test-Claudeoff $Server)) { Fail "No claudeoff server answers at $Server" }
     Ok $Server
 } else {
-    $Server = Find-Server
-    if (-not $Server) { Fail "No claudeoff server found on this network. Check you are on the home network, or pass -Server http://<address>." }
+    if (-not $InstallServer) { $Server = Find-Server }
+    if (-not $Server) { $Server = Install-ServerOverSsh }
+    if (-not $Server) { Fail "No claudeoff server found on this network. Check you are on the home network, pass -Server http://<address>, or run again to install one." }
 }
 try {
     $health = Invoke-RestMethod -Uri "$Server/api/v1/health" -TimeoutSec 10
@@ -137,13 +176,13 @@ if ($needLogin) {
         & $exe login $Server $Token.Trim()
         if ($LASTEXITCODE -ne 0) { Fail "Login failed." }
     } else {
-        Write-Host "  Registering this machine (the server must allow it: dashboard -> Machines -> Allow one new machine)."
+        Write-Host "  Registering this machine (dashboard -> Machines -> Add a machine shows the pairing code)."
         $enrollArgs = @($Server)
         if ($Name) { $enrollArgs += @("--name", $Name) }
-        if (-not $Code -and $health.enroll_code_required) { $Code = Read-Host "  Two-factor code from your authenticator app" }
+        if (-not $Code -and $health.enroll_code_required) { $Code = Read-Host "  Pairing code from the dashboard (Machines page), or the code from your authenticator app" }
         if ($Code) { $enrollArgs += @("--code", $Code.Trim()) }
         & $exe enroll @enrollArgs
-        if ($LASTEXITCODE -ne 0) { Fail "Registration failed. Allow it on the dashboard and run the script again, or create a token on the server (claudeoffd device add <name>) and pass -Token." }
+        if ($LASTEXITCODE -ne 0) { Fail "Registration failed. Press "Add a machine" on the dashboard and run the script again with its command, or create a token on the server (claudeoffd device add <name>) and pass -Token." }
     }
 }
 
@@ -153,6 +192,9 @@ if (Get-Command git -ErrorAction SilentlyContinue) { Ok "git: $((git --version) 
 else { Warn "git is not on the PATH: projects have to be cloned (https://git-scm.com/download/win)." }
 if (Get-Command claude -ErrorAction SilentlyContinue) { Ok "claude: $(claude --version)" }
 else { Warn "claude is not on the PATH: install Claude Code, otherwise resume cannot start." }
+
+Say "Finishing up"
+& $exe setup
 
 Say "Handoffs you can pick up"
 & $exe list

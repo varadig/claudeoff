@@ -31,7 +31,24 @@ const sid = "11111111-2222-4333-8444-555555555555"
 
 const xss = `<script>alert("x")</script>`
 
+// setup returns a dashboard that is logged in; setupRaw leaves the login to the test.
 func setup(t *testing.T) (http.Handler, *store.Store, string) {
+	t.Helper()
+	h, st, id := setupRaw(t)
+	ctx := context.Background()
+	hash, _ := passhash.Hash("correct horse battery")
+	st.SetDashboardPasswordHash(ctx, hash)
+	tok := "test-session-token"
+	st.CreateWebSession(ctx, tok)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := r.Cookie(sessionCookie); err != nil {
+			r.AddCookie(&http.Cookie{Name: sessionCookie, Value: tok})
+		}
+		h.ServeHTTP(w, r)
+	}), st, id
+}
+
+func setupRaw(t *testing.T) (http.Handler, *store.Store, string) {
 	t.Helper()
 	ctx := context.Background()
 	st, err := store.Open(ctx, t.TempDir())
@@ -89,7 +106,7 @@ func get(h http.Handler, path string) *httptest.ResponseRecorder {
 func TestPagesRenderAndEscape(t *testing.T) {
 	h, _, id := setup(t)
 	for _, path := range []string{"/", "/?q=cim&warning=any&since=7d", "/?warning=NO_GITHUB_REMOTE&device=mac-intel",
-		"/h/" + id, "/projects", "/devices", "/howto"} {
+		"/h/" + id, "/projects", "/devices", "/security", "/howto"} {
 		w := get(h, path)
 		body := w.Body.String()
 		if w.Code != 200 {
@@ -197,7 +214,7 @@ func TestArchiveCSRF(t *testing.T) {
 }
 
 func TestEnrollButton(t *testing.T) {
-	h, _, _ := setup(t)
+	h, st, _ := setup(t)
 	post := func(action, cookie, field string) int {
 		r := httptest.NewRequest("POST", "/devices/enroll/"+action, strings.NewReader(url.Values{"csrf": {field}}.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -207,18 +224,34 @@ func TestEnrollButton(t *testing.T) {
 		return w.Code
 	}
 	tok := strings.Repeat("a", 43)
-	// setup() leaves the mode unset: the window buttons only work in "window" mode.
-	if c := post("open", tok, tok); c != http.StatusConflict {
-		t.Errorf("mode not window: %d", c)
+	if c := post("pair", tok, "wrong"); c != http.StatusForbidden {
+		t.Errorf("bad csrf: %d", c)
+	}
+	if c := post("pair", tok, tok); c != http.StatusSeeOther {
+		t.Fatalf("pair: %d", c)
+	}
+	p, _ := st.PairingState(context.Background())
+	if !p.Active || len(p.Code) != store.PairingCodeLen {
+		t.Fatalf("no pairing code: %+v", p)
+	}
+	body := get(h, "/devices").Body.String()
+	if !strings.Contains(body, p.Code) || !strings.Contains(body, "-s -- --code "+p.Code) || !strings.Contains(body, "-Code "+p.Code) {
+		t.Error("the pairing code and the ready-made commands are not on the Machines page")
+	}
+	if c := post("close", tok, tok); c != http.StatusSeeOther {
+		t.Errorf("close: %d", c)
+	}
+	if p, _ := st.PairingState(context.Background()); p.Active {
+		t.Error("code still active after cancel")
 	}
 }
 
 func TestLogin(t *testing.T) {
-	h, st, id := setup(t)
+	h, st, id := setupRaw(t)
 	ctx := context.Background()
 	hash, _ := passhash.Hash("correct horse battery")
-	if code := get(h, "/").Code; code != 200 {
-		t.Fatalf("no password set: dashboard must be open, got %d", code)
+	if w := get(h, "/"); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/setup" {
+		t.Fatalf("no password set: every page must lead to /setup, got %d %s", w.Code, w.Header().Get("Location"))
 	}
 	st.SetDashboardPasswordHash(ctx, hash)
 
@@ -234,7 +267,7 @@ func TestLogin(t *testing.T) {
 
 	tok := strings.Repeat("a", 43)
 	login := func(pw, code, next string) *httptest.ResponseRecorder {
-		form := url.Values{"csrf": {tok}, "password": {pw}, "code": {code}, "next": {next}}
+		form := url.Values{"csrf": {tok}, "username": {"admin"}, "password": {pw}, "code": {code}, "next": {next}}
 		r := httptest.NewRequest("POST", "/login", strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
@@ -287,7 +320,7 @@ func TestLogin(t *testing.T) {
 }
 
 func TestLoginTOTPAndLockout(t *testing.T) {
-	h, st, _ := setup(t)
+	h, st, _ := setupRaw(t)
 	ctx := context.Background()
 	hash, _ := passhash.Hash("correct horse battery")
 	st.SetDashboardPasswordHash(ctx, hash)
@@ -295,7 +328,7 @@ func TestLoginTOTPAndLockout(t *testing.T) {
 	st.SetTOTPSecret(ctx, secret)
 	tok := strings.Repeat("a", 43)
 	login := func(pw, code string) int {
-		form := url.Values{"csrf": {tok}, "password": {pw}, "code": {code}}
+		form := url.Values{"csrf": {tok}, "username": {"admin"}, "password": {pw}, "code": {code}}
 		r := httptest.NewRequest("POST", "/login", strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
@@ -352,5 +385,207 @@ func TestDeviceButtons(t *testing.T) {
 	}
 	if c, _ := post(9999, "revoke", tok); c != http.StatusNotFound {
 		t.Errorf("unknown machine: %d", c)
+	}
+}
+
+func TestSecurityPage2FA(t *testing.T) {
+	h, st, _ := setup(t)
+	ctx := context.Background()
+	tok := strings.Repeat("a", 43)
+	post := func(action string, form url.Values) *httptest.ResponseRecorder {
+		form.Set("csrf", tok)
+		r := httptest.NewRequest("POST", "/security/"+action, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := post("start", url.Values{}); w.Code != http.StatusSeeOther {
+		t.Fatalf("start: %d", w.Code)
+	}
+	if s, _ := st.TOTPSecret(ctx); s != "" {
+		t.Fatal("secret active before confirmation")
+	}
+	pending, _ := st.PendingTOTP(ctx)
+	if body := get(h, "/security").Body.String(); !strings.Contains(body, "data:image/png;base64,") {
+		t.Error("no QR code on the page")
+	}
+	if w := post("enable", url.Values{"code": {"000000"}}); w.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong code: %d", w.Code)
+	}
+	good, _ := totp.Code(pending, totp.Step(time.Now()))
+	if w := post("enable", url.Values{"code": {good}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("enable: %d", w.Code)
+	}
+	if s, _ := st.TOTPSecret(ctx); s != pending {
+		t.Fatal("secret not activated")
+	}
+	if w := post("disable", url.Values{"code": {good}}); w.Code != http.StatusUnauthorized {
+		t.Fatalf("the confirming code must not disable (already used): %d", w.Code)
+	}
+	next, _ := totp.Code(pending, totp.Step(time.Now())+1)
+	if w := post("disable", url.Values{"code": {next}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("disable: %d", w.Code)
+	}
+	if s, _ := st.TOTPSecret(ctx); s != "" {
+		t.Fatal("secret still active")
+	}
+}
+
+func TestSetupWizard(t *testing.T) {
+	h, st, _ := setupRaw(t)
+	ctx := context.Background()
+	tok := strings.Repeat("a", 43)
+	post := func(form url.Values) *httptest.ResponseRecorder {
+		form.Set("csrf", tok)
+		r := httptest.NewRequest("POST", "/setup", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	// The admin pages, the enrollment button and the TOTP setup are all closed to a stranger.
+	for _, p := range []string{"/", "/devices", "/security", "/h/x"} {
+		if w := get(h, p); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/setup" {
+			t.Errorf("%s: %d %s", p, w.Code, w.Header().Get("Location"))
+		}
+	}
+	for _, p := range []string{"/devices/enroll/open", "/security/start", "/devices/1/revoke"} {
+		r := httptest.NewRequest("POST", p, strings.NewReader(url.Values{"csrf": {tok}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/setup" {
+			t.Errorf("POST %s: %d %s", p, w.Code, w.Header().Get("Location"))
+		}
+	}
+	if s, _ := st.PendingTOTP(ctx); s != "" {
+		t.Fatal("a stranger started the TOTP setup")
+	}
+	// Without the token the page explains, but offers no form.
+	if body := get(h, "/setup").Body.String(); strings.Contains(body, `name="password"`) {
+		t.Error("the form is shown without a token")
+	}
+	setupToken, _ := st.SetupToken(ctx)
+	if setupToken == "" {
+		t.Fatal("no setup token")
+	}
+	if body := get(h, "/setup?token="+setupToken).Body.String(); !strings.Contains(body, `name="password"`) {
+		t.Error("no form with the right token")
+	}
+	if w := post(url.Values{"token": {"wrong"}, "password": {"correct horse battery"}, "password2": {"correct horse battery"}}); w.Code != http.StatusForbidden {
+		t.Errorf("wrong token: %d", w.Code)
+	}
+	if h, _ := st.DashboardPasswordHash(ctx); h != "" {
+		t.Fatal("password set with a wrong token")
+	}
+	if w := post(url.Values{"token": {setupToken}, "password": {"short"}, "password2": {"short"}}); w.Code != http.StatusBadRequest {
+		t.Errorf("short password: %d", w.Code)
+	}
+	if w := post(url.Values{"token": {setupToken}, "password": {"correct horse battery"}, "password2": {"different one here"}}); w.Code != http.StatusBadRequest {
+		t.Errorf("mismatch: %d", w.Code)
+	}
+	if w := post(url.Values{"token": {setupToken}, "username": {"bad name!"}, "password": {"correct horse battery"}, "password2": {"correct horse battery"}}); w.Code != http.StatusBadRequest {
+		t.Errorf("invalid user name: %d", w.Code)
+	}
+	w := post(url.Values{"token": {setupToken}, "username": {"gabor"}, "password": {"correct horse battery"}, "password2": {"correct horse battery"}})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("setup: %d", w.Code)
+	}
+	logged := false
+	for _, c := range w.Result().Cookies() {
+		logged = logged || c.Name == sessionCookie
+	}
+	if !logged {
+		t.Error("not logged in after setup")
+	}
+	if t2, _ := st.SetupToken(ctx); t2 != "" {
+		t.Error("the setup token must be gone once a password exists")
+	}
+	if w := get(h, "/setup"); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/login" {
+		t.Errorf("setup after completion: %d %s", w.Code, w.Header().Get("Location"))
+	}
+}
+
+func TestSecuritySettings(t *testing.T) {
+	h, st, _ := setup(t)
+	ctx := context.Background()
+	tok := strings.Repeat("a", 43)
+	post := func(action string, form url.Values) *httptest.ResponseRecorder {
+		form.Set("csrf", tok)
+		r := httptest.NewRequest("POST", "/security/"+action, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := post("mode", url.Values{"mode": {"totp"}}); w.Code != http.StatusConflict {
+		t.Errorf("totp mode without 2FA: %d", w.Code)
+	}
+	if w := post("mode", url.Values{"mode": {"bogus"}}); w.Code != http.StatusBadRequest {
+		t.Errorf("unknown mode: %d", w.Code)
+	}
+	if w := post("mode", url.Values{"mode": {"off"}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("mode: %d", w.Code)
+	}
+	if m, _ := st.EnrollmentMode(ctx); m != "off" {
+		t.Errorf("stored mode %q", m)
+	}
+	if body := get(h, "/devices").Body.String(); !strings.Contains(body, "Self-registration is disabled") {
+		t.Error("the Machines page ignores the dashboard's mode")
+	}
+
+	good := url.Values{"current": {"correct horse battery"}, "password": {"another long passphrase"}, "password2": {"another long passphrase"}}
+	if w := post("password", url.Values{"current": {"wrong password!!"}, "password": {"another long passphrase"}, "password2": {"another long passphrase"}}); w.Code != http.StatusUnauthorized {
+		t.Errorf("wrong current password: %d", w.Code)
+	}
+	if w := post("password", url.Values{"current": {"correct horse battery"}, "password": {"short"}, "password2": {"short"}}); w.Code != http.StatusBadRequest {
+		t.Errorf("short password: %d", w.Code)
+	}
+	w := post("password", good)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("password change: %d", w.Code)
+	}
+	hash, _ := st.DashboardPasswordHash(ctx)
+	if !passhash.Verify("another long passphrase", hash) {
+		t.Error("the new password is not stored")
+	}
+	fresh := false
+	for _, c := range w.Result().Cookies() {
+		fresh = fresh || c.Name == sessionCookie && c.Value != ""
+	}
+	if !fresh {
+		t.Error("the user was logged out by changing their own password")
+	}
+}
+
+func TestLoginNeedsTheUserName(t *testing.T) {
+	h, st, _ := setupRaw(t)
+	ctx := context.Background()
+	hash, _ := passhash.Hash("correct horse battery")
+	if err := st.SetDashboardCredentials(ctx, "gabor", hash); err != nil {
+		t.Fatal(err)
+	}
+	tok := strings.Repeat("a", 43)
+	login := func(user string) int {
+		form := url.Values{"csrf": {tok}, "username": {user}, "password": {"correct horse battery"}}
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, u := range []string{"admin", "", "Gabor"} {
+		if c := login(u); c != http.StatusUnauthorized {
+			t.Errorf("user %q with the right password: %d", u, c)
+		}
+	}
+	if c := login("gabor"); c != http.StatusSeeOther {
+		t.Errorf("right user: %d", c)
 	}
 }

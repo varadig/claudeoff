@@ -1,8 +1,11 @@
 package api
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -65,17 +68,20 @@ func (l *limiter) allow(now time.Time) bool {
 	return true
 }
 
-const enrollHint = "enrollment is closed: open a window on the dashboard (Machines page) or on the server: claudeoffd enroll open"
+const enrollHint = "registration needs a pairing code: press \"Add a machine\" on the dashboard (Machines page) and use the command it shows (or on the server: claudeoffd enroll open)"
 
 // enroll registers the calling machine and returns its token. It needs no token itself, so access is
 // controlled by the mode, the LAN filter and (in window mode) a short, single-use window.
 func (s *Server) enroll(w http.ResponseWriter, r *http.Request) {
-	mode := s.opt.Enrollment
+	mode := s.enrollMode(r.Context())
 	if mode == EnrollOff {
 		writeError(w, http.StatusForbidden, "enrollment is disabled on this server")
 		return
 	}
 	ctx := r.Context()
+	if s.enrollWithPairing(w, r) {
+		return
+	}
 	secret, err := s.store.TOTPSecret(ctx)
 	if err != nil {
 		s.internal(w, r, err)
@@ -127,6 +133,68 @@ func (s *Server) enroll(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, protocol.EnrollResponse{Device: dev, Token: token})
 }
 
+// enrollMode is the mode chosen on the dashboard, or the one from server.toml.
+func (s *Server) enrollMode(ctx context.Context) string {
+	if m, err := s.store.EnrollmentMode(ctx); err == nil && m != "" {
+		return m
+	}
+	return s.opt.Enrollment
+}
+
+// enrollWithPairing handles a request that carries a pairing code made on the (logged-in) dashboard. The
+// admin already proved themselves there, so no authenticator code is asked for. It reports true when it has
+// answered the request. Pairing codes have 8 digits, authenticator codes 6, so the two never get mixed up.
+func (s *Server) enrollWithPairing(w http.ResponseWriter, r *http.Request) bool {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return true
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body)) // the normal path reads it again
+	var req protocol.EnrollRequest
+	if json.Unmarshal(body, &req) != nil {
+		return false
+	}
+	code := strings.Join(strings.Fields(req.Code), "")
+	if len(code) != store.PairingCodeLen {
+		return false
+	}
+	ctx := r.Context()
+	now := time.Now()
+	if s.codeFails.full(now) {
+		writeError(w, http.StatusTooManyRequests, "too many wrong codes, try again in a minute")
+		return true
+	}
+	ok, err := s.store.ConsumePairing(ctx, code)
+	if err != nil {
+		s.internal(w, r, err)
+		return true
+	}
+	if !ok {
+		s.codeFails.add(now)
+		s.log.Warn("enrollment: wrong or expired pairing code", "remote", r.RemoteAddr)
+		writeError(w, http.StatusUnauthorized, "wrong or expired pairing code: create a new one on the dashboard (Machines page)")
+		return true
+	}
+	dev, token, err := s.store.Enroll(ctx, req.Name, false)
+	switch {
+	case errors.Is(err, store.ErrNameTaken):
+		s.store.RestorePairing(ctx, code)
+		writeError(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.store.RestorePairing(ctx, code)
+		if !store.ValidDeviceName(req.Name) {
+			writeError(w, http.StatusBadRequest, err.Error())
+		} else {
+			s.internal(w, r, err)
+		}
+	default:
+		s.log.Warn("machine enrolled", "device", dev.Name, "remote", r.RemoteAddr, "mode", "pairing")
+		writeJSON(w, http.StatusOK, protocol.EnrollResponse{Device: dev, Token: token})
+	}
+	return true
+}
+
 // checkCode verifies the two-factor code (single use) and writes the error response itself.
 // Wrong codes are counted globally: five a minute lock all enrollments for the rest of that minute,
 // so a 6-digit code cannot be brute-forced from the LAN.
@@ -152,7 +220,7 @@ func (s *Server) checkCode(w http.ResponseWriter, r *http.Request, secret, code 
 	if !ok {
 		s.codeFails.add(now)
 		s.log.Warn("enrollment: wrong or reused code", "remote", r.RemoteAddr)
-		writeError(w, http.StatusUnauthorized, "wrong or already used code")
+		writeError(w, http.StatusUnauthorized, "wrong or already used code (each code works once: wait for the next one, and check the clock of your phone)")
 		return false
 	}
 	return true

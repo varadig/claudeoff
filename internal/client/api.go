@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/varadig/claudeoff/internal/protocol"
+	"github.com/varadig/claudeoff/internal/version"
 )
 
 // API is the client of claudeoffd /api/v1.
@@ -54,9 +55,10 @@ func (a *API) do(ctx context.Context, method, path string, body io.Reader, conte
 	}
 	req.Header.Set("X-Claudeoff-OS", runtime.GOOS)
 	req.Header.Set("X-Claudeoff-Arch", runtime.GOARCH)
+	req.Header.Set("X-Claudeoff-Version", version.Version)
 	resp, err := a.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("the server is not reachable (%s): %w", a.Base, err)
+		return nil, fmt.Errorf("the server is not reachable (%s): %w\n  Are you on the same network as the server? Is the address right? `claudeoff doctor` checks the connection step by step.", a.Base, err)
 	}
 	if resp.StatusCode >= 300 {
 		defer resp.Body.Close()
@@ -64,6 +66,9 @@ func (a *API) do(ctx context.Context, method, path string, body io.Reader, conte
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 		if json.Unmarshal(b, &e) != nil || e.Error == "" {
 			e.Error = strings.TrimSpace(string(b))
+		}
+		if resp.StatusCode == http.StatusUnauthorized && a.Token != "" {
+			e.Error += "\n  This machine's token was revoked or is wrong. Register the machine again: claudeoff enroll " + a.Base
 		}
 		return nil, &APIError{Status: resp.StatusCode, Message: e.Error}
 	}
@@ -93,6 +98,16 @@ func (a *API) Enroll(ctx context.Context, name, code string) (protocol.EnrollRes
 	var out protocol.EnrollResponse
 	_, err = a.do(ctx, "POST", "/api/v1/enroll", strings.NewReader(string(body)), "application/json", &out)
 	return out, err
+}
+
+// ServerTime returns the server's clock, from the Date header of the health response.
+func (a *API) ServerTime(ctx context.Context) (time.Time, error) {
+	resp, err := a.do(ctx, "GET", "/api/v1/health", nil, "", nil)
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer resp.Body.Close()
+	return http.ParseTime(resp.Header.Get("Date"))
 }
 
 // WhoAmI returns the device the token belongs to.

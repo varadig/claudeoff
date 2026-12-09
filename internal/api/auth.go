@@ -41,7 +41,7 @@ func (s *Server) requireDevice(next http.HandlerFunc) http.HandlerFunc {
 			s.internal(w, r, err)
 			return
 		}
-		if err := s.store.TouchDevice(r.Context(), dev.ID, r.Header.Get("X-Claudeoff-OS"), r.Header.Get("X-Claudeoff-Arch")); err != nil {
+		if err := s.store.TouchDevice(r.Context(), dev.ID, r.Header.Get("X-Claudeoff-OS"), r.Header.Get("X-Claudeoff-Arch"), clip(r.Header.Get("X-Claudeoff-Version"), 40)); err != nil {
 			s.log.Warn("updating last_seen failed", "device", dev.Name, "err", err)
 		}
 		if name, ok := r.Context().Value(logNameKey).(*string); ok {

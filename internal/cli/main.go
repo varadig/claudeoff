@@ -29,9 +29,9 @@ Commands:
   update [--check] [--pre] [--version TAG] [--force]
                                    replace this binary with the latest GitHub release
   alias install|uninstall|status  the short command "cloff" (same program)
+  doctor [--fix]                  check the login, connection, clock, versions, hook and alias; says what to do
+  setup                           first-time tidy-up on this machine: hook and short command (the setup script runs it)
   version
-
-Coming soon: status, doctor.
 `
 
 // Main is the CLI entry point; the return value is the exit code.
@@ -65,6 +65,10 @@ func Main(args []string, ui *UI) int {
 		err = cmdUpdate(ctx, ui, rest)
 	case "alias":
 		err = cmdAlias(ctx, ui, rest)
+	case "doctor":
+		err = cmdDoctor(ctx, ui, rest)
+	case "setup":
+		err = cmdDoctor(ctx, ui, append([]string{"--fix"}, rest...))
 	case "version", "--version":
 		ui.Printf("claudeoff %s\n", version.Version)
 	case "help", "-h", "--help":

@@ -20,6 +20,11 @@ jobs:
           go-version-file: go.mod
       - run: go test ./...
       - run: make dist
+      - name: Installer files
+        run: |
+          cp scripts/install-server.sh scripts/setup.sh deploy/claudeoffd.service deploy/server.toml dist/
+          # The copy in the repo has a UTF-8 BOM (for local use on Windows PowerShell 5.1); the downloadable one must not.
+          sed '1s/^\xEF\xBB\xBF//' scripts/setup.ps1 > dist/setup.ps1
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS

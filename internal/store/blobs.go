@@ -106,4 +106,21 @@ func (b *Blobs) Exists(sha string) bool {
 	return err == nil
 }
 
+// Remove deletes the blob; a missing file is not an error.
+func (b *Blobs) Remove(sha string) error {
+	if !ValidSHA256(sha) {
+		return fmt.Errorf("invalid sha256: %q", sha)
+	}
+	if err := os.Remove(b.path(sha)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Disk is the usage of the volume that holds the blobs.
+type Disk struct{ Free, Total int64 }
+
+// Disk returns the free and total bytes of the blob volume (zero if the platform cannot tell).
+func (b *Blobs) Disk() Disk { return diskUsage(b.dir) }
+
 func (b *Blobs) path(sha string) string { return filepath.Join(b.dir, sha) }

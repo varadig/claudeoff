@@ -113,6 +113,15 @@ CREATE TABLE web_sessions (
 	created_at INTEGER NOT NULL,
 	expires_at INTEGER NOT NULL
 );`,
+	// 6: the CLI version each machine last reported (shown on the Machines page).
+	`ALTER TABLE devices ADD COLUMN client_version TEXT NOT NULL DEFAULT '';`,
+	// 7: the pairing code an admin creates on the dashboard to add one machine (single row).
+	`CREATE TABLE pairing (
+	id         INTEGER PRIMARY KEY CHECK (id = 1),
+	code       TEXT    NOT NULL,
+	expires_at INTEGER NOT NULL,
+	remaining  INTEGER NOT NULL
+);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

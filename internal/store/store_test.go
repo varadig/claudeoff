@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,7 +85,7 @@ func TestDevices(t *testing.T) {
 	if n != 0 {
 		t.Error("the token was stored in the clear")
 	}
-	must(t, s.TouchDevice(ctx, d.ID, "windows", "amd64"))
+	must(t, s.TouchDevice(ctx, d.ID, "windows", "amd64", "v0.2.0"))
 	must(t, s.RevokeDevice(ctx, "mac-intel"))
 	if _, err := s.DeviceByToken(ctx, tok); !errors.Is(err, ErrNotFound) {
 		t.Error("a revoked token must not work")
@@ -348,5 +349,88 @@ func TestRevokeAndDeleteDevice(t *testing.T) {
 	}
 	if ds, _ := s.Devices(ctx); len(ds) != 0 {
 		t.Errorf("still listed: %+v", ds)
+	}
+}
+
+func TestPruneBlobs(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	dev, _, _ := st.AddDevice(ctx, "m1")
+	put := func(content string) string {
+		sum := sha256.Sum256([]byte(content))
+		sha := hex.EncodeToString(sum[:])
+		p, err := st.Blobs.Receive(strings.NewReader(content), 1<<20, sha)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Commit()
+		return sha
+	}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	st.now = func() time.Time { return now.AddDate(0, 0, -100) }
+	oldSHA, sharedSHA := put("old"), put("shared")
+	sid := func(n string) string { return "11111111-2222-4333-8444-5555555555" + n }
+	add := func(n, sha string) string {
+		id, _, err := st.CreateHandoff(ctx, dev, protocol.HandoffMeta{SessionID: sid(n), Cwd: "/x", Git: gitinfo.Info{ProjectKey: "p"}, BundleSHA256: sha, BundleSize: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	oldID, sharedOld := add("11", oldSHA), add("12", sharedSHA)
+	st.now = func() time.Time { return now.AddDate(0, 0, -10) }
+	sharedNew := add("13", sharedSHA)
+	st.now = func() time.Time { return now }
+
+	n, _, err := st.PruneBlobs(ctx, now.AddDate(0, 0, -90))
+	if err != nil || n != 2 {
+		t.Fatalf("pruned %d, %v", n, err)
+	}
+	if st.Blobs.Exists(oldSHA) {
+		t.Error("the expired bundle is still on disk")
+	}
+	if !st.Blobs.Exists(sharedSHA) {
+		t.Error("a bundle still used by a younger handoff was deleted")
+	}
+	if h, _ := st.Handoff(ctx, oldID); h.BundleAvailable {
+		t.Error("the expired handoff still claims a bundle")
+	}
+	if h, _ := st.Handoff(ctx, sharedOld); h.BundleAvailable {
+		t.Error("expired handoff available")
+	}
+	if h, _ := st.Handoff(ctx, sharedNew); !h.BundleAvailable {
+		t.Error("the young handoff lost its bundle")
+	}
+	if n, _, _ := st.PruneBlobs(ctx, now.AddDate(0, 0, -90)); n != 0 {
+		t.Errorf("second run pruned %d", n)
+	}
+}
+
+func TestPairingExpires(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	st.now = func() time.Time { return now }
+	code, err := st.CreatePairing(ctx, 10*time.Minute, 2)
+	if err != nil || len(code) != PairingCodeLen {
+		t.Fatalf("%q %v", code, err)
+	}
+	if ok, _ := st.ConsumePairing(ctx, code); !ok {
+		t.Fatal("first use")
+	}
+	st.now = func() time.Time { return now.Add(11 * time.Minute) }
+	if ok, _ := st.ConsumePairing(ctx, code); ok {
+		t.Error("an expired code was accepted")
+	}
+	if p, _ := st.PairingState(ctx); p.Active {
+		t.Error("expired code reported active")
 	}
 }
