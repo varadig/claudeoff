@@ -42,6 +42,9 @@ func (s *Server) Handler(dashboard http.Handler) http.Handler {
 	mux.HandleFunc("POST /api/v1/handoffs/{id}/pickup", s.requireDevice(s.pickup))
 	mux.HandleFunc("POST /api/v1/handoffs/{id}/archive", s.requireDevice(s.archive))
 	mux.HandleFunc("GET /api/v1/devices", s.requireDevice(s.devices))
+	mux.HandleFunc("GET /api/v1/whoami", s.requireDevice(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, deviceFrom(r.Context()))
+	}))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "ismeretlen API végpont")
 	})

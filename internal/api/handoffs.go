@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -85,6 +86,12 @@ func (s *Server) createHandoff(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
+	// Az előnézetet a háttérben számoljuk, hogy a dashboard részletek oldala azonnal betöltsön.
+	go func() {
+		if _, err := s.store.Preview(context.Background(), id); err != nil {
+			s.log.Warn("előnézet számítása sikertelen", "id", id, "err", err)
+		}
+	}()
 	s.log.Info("új handoff", "id", id, "session", m.SessionID, "project", m.Git.ProjectKey,
 		"size", m.BundleSize, "warnings", len(m.Warnings), "superseded", len(sup))
 	writeJSON(w, http.StatusCreated, protocol.CreateResponse{ID: id, Superseded: sup, Warnings: m.Warnings})

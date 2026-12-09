@@ -201,7 +201,7 @@ func TestAuth(t *testing.T) {
 		t.Errorf("health token nélkül: %d", w.Code)
 	}
 	endpoints := [][2]string{
-		{"GET", "/api/v1/handoffs"}, {"POST", "/api/v1/handoffs"}, {"GET", "/api/v1/devices"},
+		{"GET", "/api/v1/handoffs"}, {"POST", "/api/v1/handoffs"}, {"GET", "/api/v1/devices"}, {"GET", "/api/v1/whoami"},
 		{"GET", "/api/v1/handoffs/" + sid}, {"GET", "/api/v1/handoffs/" + sid + "/bundle"},
 		{"POST", "/api/v1/handoffs/" + sid + "/pickup"}, {"POST", "/api/v1/handoffs/" + sid + "/archive"},
 	}
@@ -285,6 +285,9 @@ func TestPushListPickupFlow(t *testing.T) {
 		t.Errorf("archivált szűrő: %+v", l)
 	}
 
+	if me := decode[protocol.Device](t, e.lan("GET", "/api/v1/whoami", nil, "")); me.Name != "mac" {
+		t.Errorf("whoami: %+v", me)
+	}
 	devs := e.lan("GET", "/api/v1/devices", nil, "")
 	if devs.Code != 200 || strings.Contains(devs.Body.String(), "token") || strings.Contains(devs.Body.String(), store.HashToken(e.token)) {
 		t.Errorf("devices válasz tokent tartalmaz: %s", devs.Body)

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · claudeoff</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">claude<span>off</span></a>
+  <nav>
+    <a href="/" {{if eq .Nav "list"}}aria-current="page"{{end}}>Handoffok</a>
+    <a href="/projects" {{if eq .Nav "projects"}}aria-current="page"{{end}}>Projektek</a>
+    <a href="/devices" {{if eq .Nav "devices"}}aria-current="page"{{end}}>Gépek</a>
+  </nav>
+</header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>

@@ -1,0 +1,111 @@
+// Package web a claudeoffd dashboardja: szerveroldali html/template + beágyazott statikus fájlok.
+package web
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"encoding/base64"
+	"errors"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+
+	"github.com/varadig/claudeoff/internal/store"
+)
+
+//go:embed templates/*.html static/*
+var assets embed.FS
+
+// Dashboard a webes felület.
+type Dashboard struct {
+	store *store.Store
+	log   *slog.Logger
+	tmpl  map[string]*template.Template
+}
+
+// New összeállítja a dashboardot.
+func New(st *store.Store, log *slog.Logger) (*Dashboard, error) {
+	d := &Dashboard{store: st, log: log, tmpl: map[string]*template.Template{}}
+	for _, page := range []string{"list", "detail", "projects", "devices", "error"} {
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/"+page+".html")
+		if err != nil {
+			return nil, err
+		}
+		d.tmpl[page] = t
+	}
+	return d, nil
+}
+
+// Handler az útvonalak; a LAN-szűrőt és a naplózást a hívó (api.Server) teszi köré.
+func (d *Dashboard) Handler() http.Handler {
+	mux := http.NewServeMux()
+	static, _ := fs.Sub(assets, "static")
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.HandleFunc("GET /{$}", d.list)
+	mux.HandleFunc("GET /h/{id}", d.detail)
+	mux.HandleFunc("POST /h/{id}/archive", d.archive)
+	mux.HandleFunc("GET /projects", d.projects)
+	mux.HandleFunc("GET /devices", d.devices)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		d.fail(w, r, http.StatusNotFound, "Nincs ilyen oldal.")
+	})
+	return securityHeaders(mux)
+}
+
+// securityHeaders: csak saját forrásból töltünk scriptet/stílust, keretbe nem ágyazható.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-Frame-Options", "DENY")
+		next.ServeHTTP(w, r)
+	})
+}
+
+const csrfCookie = "claudeoff_csrf"
+
+// csrfToken double-submit token: HttpOnly + SameSite=Strict cookie, és ugyanez az űrlapban.
+func csrfToken(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie(csrfCookie); err == nil && len(c.Value) >= 32 {
+		return c.Value
+	}
+	b := make([]byte, 32)
+	rand.Read(b)
+	tok := base64.RawURLEncoding.EncodeToString(b)
+	http.SetCookie(w, &http.Cookie{Name: csrfCookie, Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	return tok
+}
+
+func checkCSRF(r *http.Request) bool {
+	c, err := r.Cookie(csrfCookie)
+	if err != nil || len(c.Value) < 32 {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(c.Value), []byte(r.PostFormValue("csrf"))) == 1
+}
+
+func (d *Dashboard) render(w http.ResponseWriter, page string, status int, data any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	if err := d.tmpl[page].ExecuteTemplate(w, "layout.html", data); err != nil {
+		d.log.Error("template", "page", page, "err", err)
+	}
+}
+
+func (d *Dashboard) fail(w http.ResponseWriter, r *http.Request, status int, msg string) {
+	d.render(w, "error", status, map[string]any{"Title": "Hiba", "Message": msg, "Nav": ""})
+}
+
+func (d *Dashboard) internal(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, store.ErrNotFound) {
+		d.fail(w, r, http.StatusNotFound, "Nincs ilyen handoff.")
+		return
+	}
+	d.log.Error("dashboard hiba", "path", r.URL.Path, "err", err)
+	d.fail(w, r, http.StatusInternalServerError, "Belső hiba történt.")
+}

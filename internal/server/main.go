@@ -18,6 +18,7 @@ import (
 	"github.com/varadig/claudeoff/internal/api"
 	"github.com/varadig/claudeoff/internal/store"
 	"github.com/varadig/claudeoff/internal/version"
+	"github.com/varadig/claudeoff/internal/web"
 )
 
 const usage = `claudeoffd — claudeoff szerver (csak helyi hálózat)
@@ -108,12 +109,16 @@ func serve(args []string, stderr io.Writer) error {
 	defer st.Close()
 
 	srv := api.New(st, log, api.Options{MaxUploadBytes: c.MaxUploadMB << 20, MaxUnpackedSize: c.MaxUnpackedMB << 20})
+	dash, err := web.New(st, log)
+	if err != nil {
+		return err
+	}
 	ln, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
 	}
 	hs := &http.Server{
-		Handler:           srv.Handler(nil),
+		Handler:           srv.Handler(dash.Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		// Nincs ReadTimeout/WriteTimeout: egy több száz MB-os csomag lassabb Wi-Fin is átmenjen.

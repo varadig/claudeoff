@@ -1,0 +1,147 @@
+package web
+
+import (
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/varadig/claudeoff/internal/protocol"
+	"github.com/varadig/claudeoff/internal/session"
+	"github.com/varadig/claudeoff/internal/store"
+)
+
+type listPage struct {
+	Title, Nav string
+	F          map[string]string
+	Handoffs   []protocol.Handoff
+	NextURL    string
+	Devices    []protocol.Device
+	Projects   []store.ProjectSummary
+	Warnings   []string
+	Statuses   []string
+	Filtered   bool
+}
+
+var sinceOptions = map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}
+
+func (d *Dashboard) list(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := map[string]string{}
+	for _, k := range []string{"q", "project", "device", "status", "warning", "since"} {
+		f[k] = q.Get(k)
+	}
+	filter := store.Filter{Project: f["project"], Device: f["device"], Status: f["status"],
+		Warning: f["warning"], Query: f["q"], Cursor: q.Get("cursor"), Limit: 50}
+	if _, ok := statusLabels[filter.Status]; !ok {
+		filter.Status, f["status"] = "", ""
+	}
+	if _, ok := warnLabels[filter.Warning]; !ok && filter.Warning != "any" {
+		filter.Warning, f["warning"] = "", ""
+	}
+	if dur, ok := sinceOptions[f["since"]]; ok {
+		filter.Since = time.Now().Add(-dur)
+	} else {
+		f["since"] = ""
+	}
+	l, err := d.store.ListHandoffs(r.Context(), filter)
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	devs, err := d.store.Devices(r.Context())
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	projs, err := d.store.Projects(r.Context())
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	p := listPage{Title: "Handoffok", Nav: "list", F: f, Handoffs: l.Handoffs, Devices: devs, Projects: projs,
+		Warnings: []string{"NO_GIT", "NO_GITHUB_REMOTE", "DIRTY_TREE", "UNPUSHED", "SESSION_ACTIVE", "VERSION_MISMATCH"},
+		Statuses: []string{"waiting", "picked", "superseded", "archived"}}
+	for _, v := range f {
+		p.Filtered = p.Filtered || v != ""
+	}
+	if l.NextCursor != "" {
+		next := url.Values{}
+		for k, v := range f {
+			if v != "" {
+				next.Set(k, v)
+			}
+		}
+		next.Set("cursor", l.NextCursor)
+		p.NextURL = "/?" + next.Encode()
+	}
+	d.render(w, "list", http.StatusOK, p)
+}
+
+type detailPage struct {
+	Title, Nav  string
+	H           protocol.Handoff
+	Messages    []session.Message
+	PreviewErr  string
+	CSRF        string
+	PullCommand string
+}
+
+func (d *Dashboard) detail(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !session.ValidID(id) {
+		d.fail(w, r, http.StatusNotFound, "Nincs ilyen handoff.")
+		return
+	}
+	h, err := d.store.Handoff(r.Context(), id)
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	p := detailPage{Title: h.Title, Nav: "list", H: h, CSRF: csrfToken(w, r),
+		PullCommand: "claudeoff pull " + h.ID + " --resume"}
+	if h.BundleAvailable {
+		p.Messages, err = d.store.Preview(r.Context(), h.ID)
+		if err != nil {
+			d.log.Warn("előnézet", "id", h.ID, "err", err)
+			p.PreviewErr = "Az előnézet nem olvasható a csomagból."
+		}
+	} else {
+		p.PreviewErr = "A csomag a megőrzési idő lejárta miatt törölve; csak a metaadat maradt meg."
+	}
+	d.render(w, "detail", http.StatusOK, p)
+}
+
+func (d *Dashboard) archive(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !session.ValidID(id) {
+		d.fail(w, r, http.StatusNotFound, "Nincs ilyen handoff.")
+		return
+	}
+	if !checkCSRF(r) {
+		d.fail(w, r, http.StatusForbidden, "Érvénytelen űrlap (CSRF). Töltsd újra az oldalt.")
+		return
+	}
+	if err := d.store.Archive(r.Context(), id); err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/h/"+id, http.StatusSeeOther)
+}
+
+func (d *Dashboard) projects(w http.ResponseWriter, r *http.Request) {
+	ps, err := d.store.Projects(r.Context())
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	d.render(w, "projects", http.StatusOK, map[string]any{"Title": "Projektek", "Nav": "projects", "Projects": ps})
+}
+
+func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
+	ds, err := d.store.Devices(r.Context())
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Gépek", "Nav": "devices", "Devices": ds})
+}

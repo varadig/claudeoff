@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/varadig/claudeoff/internal/bundle"
 	"github.com/varadig/claudeoff/internal/gitinfo"
 	"github.com/varadig/claudeoff/internal/protocol"
+	"github.com/varadig/claudeoff/internal/session"
 	"github.com/varadig/claudeoff/internal/warning"
 )
 
@@ -201,6 +203,13 @@ func TestListFilters(t *testing.T) {
 	eq("kombinált", ids(Filter{Device: "mac", Warning: "any", Query: "hang"}), c)
 	eq("since", ids(Filter{Since: base.Add(150 * time.Second)}), c)
 
+	ps, err := s.Projects(ctx)
+	must(t, err)
+	if len(ps) != 2 || ps[0].Key != "github.com/demo/amber" || ps[0].HandoffCount != 2 || ps[0].LastID != c ||
+		len(ps[0].LastWarnings) != 1 || ps[0].LastWarnings[0] != "DIRTY_TREE" || !ps[0].IsGitHub {
+		t.Errorf("Projects: %+v", ps)
+	}
+
 	// Lapozás
 	l, err := s.ListHandoffs(ctx, Filter{Limit: 2})
 	must(t, err)
@@ -210,6 +219,39 @@ func TestListFilters(t *testing.T) {
 	eq("második oldal", ids(Filter{Limit: 2, Cursor: l.NextCursor}), a)
 	if _, err := s.ListHandoffs(ctx, Filter{Cursor: "szemét"}); err == nil {
 		t.Error("érvénytelen cursor")
+	}
+}
+
+func TestPreview(t *testing.T) {
+	s, _ := open(t)
+	dev, _, _ := s.AddDevice(ctx, "mac")
+	sess := "11111111-2222-4333-8444-555555555555"
+	dir := t.TempDir()
+	jsonl := filepath.Join(dir, sess+".jsonl")
+	os.WriteFile(jsonl, []byte(`{"type":"user","message":{"role":"user","content":"helló"}}`+"\n"), 0o600)
+	var buf bytes.Buffer
+	must(t, bundle.Write(&buf, session.File{ID: sess, JSONL: jsonl}, bundle.Options{}))
+	sum := sha256.Sum256(buf.Bytes())
+	m := meta(sess, "p", "t")
+	m.BundleSHA256 = hex.EncodeToString(sum[:])
+	p, err := s.Blobs.Receive(bytes.NewReader(buf.Bytes()), 1<<20, m.BundleSHA256)
+	must(t, err)
+	must(t, p.Commit())
+	id, _, err := s.CreateHandoff(ctx, dev, m)
+	must(t, err)
+	msgs, err := s.Preview(ctx, id)
+	if err != nil || len(msgs) != 1 || msgs[0].Text != "helló" {
+		t.Fatalf("Preview: %+v %v", msgs, err)
+	}
+	// Másodszor már az adatbázisból jön: a blob nélkül is működik.
+	f, _ := s.Blobs.Open(m.BundleSHA256)
+	f.Close()
+	os.Remove(filepath.Join(s.Blobs.dir, m.BundleSHA256))
+	if msgs, err := s.Preview(ctx, id); err != nil || len(msgs) != 1 {
+		t.Errorf("tárolt előnézet: %+v %v", msgs, err)
+	}
+	if _, err := s.Preview(ctx, "nincs"); !errors.Is(err, ErrNotFound) {
+		t.Error("nem létező")
 	}
 }
 

@@ -1,0 +1,87 @@
+{{define "content"}}
+{{$h := .H}}
+<p class="back"><a href="/">← Handoffok</a></p>
+<div class="detail-head">
+  <h1>{{if $h.Title}}{{$h.Title}}{{else}}(cím nélkül){{end}}</h1>
+  <span class="badge st-{{$h.Status}}">{{statusLabel $h.Status}}</span>
+</div>
+
+{{if $h.Warnings}}
+<section class="panel warnings">
+  <h2>Figyelmeztetések</h2>
+  {{range $h.Warnings}}
+  <div class="warning {{warnClass (printf "%s" .Code)}}">
+    <div><span class="badge {{warnClass (printf "%s" .Code)}}">{{warnLabel (printf "%s" .Code)}}</span> <code>{{.Code}}</code></div>
+    <p>{{.Message}}</p>
+    {{if .Hint}}<p class="hint">Teendő: {{.Hint}}</p>{{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+<section class="panel">
+  <h2>Folytatás másik gépen</h2>
+  <div class="cmd"><input type="text" readonly value="{{.PullCommand}}" aria-label="Parancs" id="pullcmd"><button type="button" data-copy="pullcmd">Másolás</button></div>
+</section>
+
+<section class="panel grid2">
+  <div>
+    <h2>Session</h2>
+    <dl>
+      <dt>Mikori állapot</dt><dd><b>{{exactPtr $h.SessionLastTS}}</b> ({{agoPtr $h.SessionLastTS}})</dd>
+      <dt>Beérkezett</dt><dd>{{exact $h.CreatedAt}} ({{ago $h.CreatedAt}})</dd>
+      <dt>Honnan</dt><dd><b>{{$h.Device}}</b>{{if $h.DeviceOS}} · {{osLabel $h.DeviceOS}}{{end}}</dd>
+      <dt>Mappa</dt><dd class="mono">{{$h.Cwd}}</dd>
+      <dt>Üzenetek</dt><dd>{{$h.MsgCount}}</dd>
+      <dt>Claude Code</dt><dd>{{if $h.ClaudeVersion}}{{$h.ClaudeVersion}}{{else}}–{{end}}</dd>
+      <dt>Csomag</dt><dd>{{bytes $h.BundleSize}}{{if $h.HasHistory}} · rewind-adatokkal{{end}}{{if $h.HasPatch}} · patch-csel{{end}}{{if not $h.BundleAvailable}} · <span class="bad-text">törölve</span>{{end}}</dd>
+      <dt>Session id</dt><dd class="mono">{{$h.SessionID}}</dd>
+      <dt>Handoff id</dt><dd class="mono">{{$h.ID}}</dd>
+      {{if $h.Note}}<dt>Megjegyzés</dt><dd>{{$h.Note}}</dd>{{end}}
+    </dl>
+  </div>
+  <div>
+    <h2>Projekt és git</h2>
+    <dl>
+      <dt>Projekt</dt><dd>{{$h.Project.DisplayName}} <span class="mono muted">{{$h.Project.Key}}</span></dd>
+      <dt>Remote</dt><dd class="mono">{{if $h.Git.RemoteURL}}{{$h.Git.RemoteURL}}{{else}}<span class="bad-text">nincs</span>{{end}}</dd>
+      <dt>Branch</dt><dd class="mono">{{if $h.Git.Branch}}{{$h.Git.Branch}}{{else if $h.Git.Detached}}(detached){{else}}–{{end}}</dd>
+      <dt>Commit</dt><dd class="mono">{{if $h.Git.Commit}}{{$h.Git.Commit}}{{else}}–{{end}}</dd>
+      <dt>Változások</dt><dd>{{if $h.Git.DirtyCount}}<span class="warn-text">{{$h.Git.DirtyCount}} commitolatlan</span>{{else}}tiszta{{end}}</dd>
+      <dt>Upstream</dt><dd>{{if $h.Git.Upstream}}<span class="mono">{{$h.Git.Upstream}}</span> · {{$h.Git.Ahead}} előtte, {{$h.Git.Behind}} mögötte{{else}}–{{end}}</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Utolsó üzenetek</h2>
+  {{if .PreviewErr}}<p class="muted">{{.PreviewErr}}</p>{{end}}
+  <ol class="messages">
+  {{range .Messages}}
+    <li class="msg {{.Role}}">
+      <div class="msg-head"><b>{{if eq .Role "user"}}Te{{else}}Claude{{end}}</b> <span class="muted" title="{{exact .Time}}">{{ago .Time}}</span></div>
+      {{if .Text}}<div class="msg-text">{{.Text}}</div>{{end}}
+      {{if .ToolNames}}<details><summary>{{len .ToolNames}} eszközhívás</summary><p class="mono muted">{{range $i, $t := .ToolNames}}{{if $i}}, {{end}}{{$t}}{{end}}</p></details>{{end}}
+    </li>
+  {{end}}
+  </ol>
+</section>
+
+<section class="panel grid2">
+  <div>
+    <h2>Átvételek</h2>
+    {{if $h.Pickups}}
+    <ul class="plain">{{range $h.Pickups}}<li><b>{{.Device}}</b> · <span title="{{exact .PickedAt}}">{{ago .PickedAt}}</span><br><span class="mono muted">{{.TargetCwd}}</span></li>{{end}}</ul>
+    {{else}}<p class="muted">Még senki nem vette át.</p>{{end}}
+  </div>
+  <div>
+    <h2>Műveletek</h2>
+    {{if ne $h.Status "archived"}}
+    <form method="post" action="/h/{{$h.ID}}/archive">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="secondary">Archiválás</button>
+    </form>
+    {{else}}<p class="muted">Archiválva.</p>{{end}}
+  </div>
+</section>
+{{end}}

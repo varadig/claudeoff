@@ -1,0 +1,59 @@
+{{define "content"}}
+<form class="filters" method="get" action="/" id="filters">
+  <input type="search" name="q" value="{{.F.q}}" placeholder="Keresés: cím, prompt, projekt, branch, gép…" aria-label="Keresés" autocomplete="off">
+  <select name="project" aria-label="Projekt">
+    <option value="">Minden projekt</option>
+    {{range .Projects}}<option value="{{.Key}}" {{if eq $.F.project .Key}}selected{{end}}>{{.DisplayName}}</option>{{end}}
+  </select>
+  <select name="device" aria-label="Gép">
+    <option value="">Minden gép</option>
+    {{range .Devices}}<option value="{{.Name}}" {{if eq $.F.device .Name}}selected{{end}}>{{.Name}}</option>{{end}}
+  </select>
+  <select name="status" aria-label="Státusz">
+    <option value="">Minden státusz</option>
+    {{range .Statuses}}<option value="{{.}}" {{if eq $.F.status .}}selected{{end}}>{{statusLabel .}}</option>{{end}}
+  </select>
+  <select name="warning" aria-label="Figyelmeztetés">
+    <option value="">Figyelmeztetés: mind</option>
+    <option value="any" {{if eq .F.warning "any"}}selected{{end}}>Csak figyelmeztetésesek</option>
+    {{range .Warnings}}<option value="{{.}}" {{if eq $.F.warning .}}selected{{end}}>{{warnLabel .}}</option>{{end}}
+  </select>
+  <select name="since" aria-label="Időszak">
+    <option value="">Bármikor</option>
+    <option value="24h" {{if eq .F.since "24h"}}selected{{end}}>Utolsó 24 óra</option>
+    <option value="7d" {{if eq .F.since "7d"}}selected{{end}}>Utolsó 7 nap</option>
+    <option value="30d" {{if eq .F.since "30d"}}selected{{end}}>Utolsó 30 nap</option>
+  </select>
+  <noscript><button type="submit">Szűrés</button></noscript>
+  {{if .Filtered}}<a class="reset" href="/">Szűrők törlése</a>{{end}}
+</form>
+
+{{if not .Handoffs}}
+  <p class="empty">{{if .Filtered}}Nincs a szűrésnek megfelelő handoff.{{else}}Még nincs handoff. Egy munkagépen: <code>claudeoff push</code>{{end}}</p>
+{{end}}
+
+<ul class="cards">
+{{range .Handoffs}}
+  <li class="card status-{{.Status}}">
+    <a class="card-link" href="/h/{{.ID}}">
+      <div class="card-head">
+        <span class="title">{{if .Title}}{{.Title}}{{else}}(cím nélkül){{end}}</span>
+        <span class="badge st-{{.Status}}">{{statusLabel .Status}}{{if eq .Status "picked"}}{{with lastPickup .Pickups}}: {{.}}{{end}}{{end}}</span>
+      </div>
+      <div class="meta">
+        <span title="{{osLabel .DeviceOS}}"><b>{{.Device}}</b>{{if .DeviceOS}} · {{osLabel .DeviceOS}}{{end}}</span>
+        <span class="proj">{{.Project.DisplayName}}{{if not .Project.IsGitHub}} <em class="bad-text">nincs GitHub</em>{{end}}</span>
+        {{if .Git.Branch}}<span class="mono">{{.Git.Branch}}{{if .Git.Commit}}@{{short .Git.Commit}}{{end}}</span>{{end}}
+      </div>
+      <div class="times">
+        <span title="{{exactPtr .SessionLastTS}}">állapot: <b>{{agoPtr .SessionLastTS}}</b></span>
+        <span title="{{exact .CreatedAt}}">érkezett: {{ago .CreatedAt}}</span>
+        <span>{{.MsgCount}} üzenet · {{bytes .BundleSize}}</span>
+      </div>
+      {{if .Warnings}}<div class="warns">{{range .Warnings}}<span class="badge {{warnClass (printf "%s" .Code)}}" title="{{.Message}}">{{warnLabel (printf "%s" .Code)}}</span>{{end}}</div>{{end}}
+    </a>
+  </li>
+{{end}}
+</ul>
+{{if .NextURL}}<p class="more"><a href="{{.NextURL}}">Régebbiek →</a></p>{{end}}
+{{end}}

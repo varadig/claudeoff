@@ -1,0 +1,178 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"os"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/varadig/claudeoff/internal/protocol"
+)
+
+// API a claudeoffd /api/v1 kliense.
+type API struct {
+	Base  string // pl. http://cod.lan
+	Token string
+	HTTP  *http.Client
+}
+
+// NewAPI kliens alapértelmezett időkorlátokkal (a nagy feltöltésre nincs teljes időkorlát).
+func NewAPI(base, token string) *API {
+	return &API{
+		Base:  strings.TrimRight(base, "/"),
+		Token: token,
+		HTTP:  &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 2 * time.Minute, Proxy: nil}},
+	}
+}
+
+// APIError a szerver hibaválasza.
+type APIError struct {
+	Status  int
+	Message string
+}
+
+func (e *APIError) Error() string { return fmt.Sprintf("szerver hiba (%d): %s", e.Status, e.Message) }
+
+func (a *API) do(ctx context.Context, method, path string, body io.Reader, contentType string, out any) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, a.Base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if a.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+a.Token)
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	req.Header.Set("X-Claudeoff-OS", runtime.GOOS)
+	req.Header.Set("X-Claudeoff-Arch", runtime.GOARCH)
+	resp, err := a.HTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("a szerver nem érhető el (%s): %w", a.Base, err)
+	}
+	if resp.StatusCode >= 300 {
+		defer resp.Body.Close()
+		var e protocol.Error
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
+		if json.Unmarshal(b, &e) != nil || e.Error == "" {
+			e.Error = strings.TrimSpace(string(b))
+		}
+		return nil, &APIError{Status: resp.StatusCode, Message: e.Error}
+	}
+	if out == nil {
+		return resp, nil
+	}
+	defer resp.Body.Close()
+	return resp, json.NewDecoder(resp.Body).Decode(out)
+}
+
+// Health a szerver verziója (token nélkül).
+func (a *API) Health(ctx context.Context) (protocol.Health, error) {
+	var h protocol.Health
+	_, err := a.do(ctx, "GET", "/api/v1/health", nil, "", &h)
+	if err == nil && h.APIVersion != protocol.APIVersion {
+		err = fmt.Errorf("inkompatibilis szerver: API v%d, a CLI v%d-t vár (frissítsd a régebbit)", h.APIVersion, protocol.APIVersion)
+	}
+	return h, err
+}
+
+// WhoAmI a tokenhez tartozó gép.
+func (a *API) WhoAmI(ctx context.Context) (protocol.Device, error) {
+	var d protocol.Device
+	_, err := a.do(ctx, "GET", "/api/v1/whoami", nil, "", &d)
+	return d, err
+}
+
+// Push feltölti a handoffot: a bundle fájl streamelve, memóriába olvasás nélkül megy.
+func (a *API) Push(ctx context.Context, meta protocol.HandoffMeta, bundlePath string) (protocol.CreateResponse, error) {
+	var out protocol.CreateResponse
+	f, err := os.Open(bundlePath)
+	if err != nil {
+		return out, err
+	}
+	defer f.Close()
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	go func() {
+		err := func() error {
+			w, err := mw.CreateFormField("meta")
+			if err != nil {
+				return err
+			}
+			if err := json.NewEncoder(w).Encode(meta); err != nil {
+				return err
+			}
+			w, err = mw.CreateFormFile("bundle", meta.SessionID+".tar.gz")
+			if err != nil {
+				return err
+			}
+			if _, err := io.Copy(w, f); err != nil {
+				return err
+			}
+			return mw.Close()
+		}()
+		pw.CloseWithError(err)
+	}()
+	_, err = a.do(ctx, "POST", "/api/v1/handoffs", pr, mw.FormDataContentType(), &out)
+	pr.CloseWithError(errors.New("kész"))
+	return out, err
+}
+
+// ListParams a lista szűrői.
+type ListParams struct {
+	Project, Device, Status, Warning, Query, Cursor string
+	Limit                                           int
+}
+
+// List a handoffok.
+func (a *API) List(ctx context.Context, p ListParams) (protocol.HandoffList, error) {
+	q := url.Values{}
+	for k, v := range map[string]string{"project": p.Project, "device": p.Device, "status": p.Status,
+		"warning": p.Warning, "q": p.Query, "cursor": p.Cursor} {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	if p.Limit > 0 {
+		q.Set("limit", fmt.Sprint(p.Limit))
+	}
+	var l protocol.HandoffList
+	_, err := a.do(ctx, "GET", "/api/v1/handoffs?"+q.Encode(), nil, "", &l)
+	return l, err
+}
+
+// Get egy handoff részletei.
+func (a *API) Get(ctx context.Context, id string) (protocol.Handoff, error) {
+	var h protocol.Handoff
+	_, err := a.do(ctx, "GET", "/api/v1/handoffs/"+url.PathEscape(id), nil, "", &h)
+	return h, err
+}
+
+// Download a bundle-t w-be írja, és visszaadja a szerver által küldött sha256-ot.
+func (a *API) Download(ctx context.Context, id string, w io.Writer) (string, error) {
+	resp, err := a.do(ctx, "GET", "/api/v1/handoffs/"+url.PathEscape(id)+"/bundle", nil, "", nil)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	_, err = io.Copy(w, resp.Body)
+	return resp.Header.Get(protocol.HeaderSHA256), err
+}
+
+// Pickup rögzíti az átvételt.
+func (a *API) Pickup(ctx context.Context, id, targetCwd string) error {
+	b, _ := json.Marshal(protocol.PickupRequest{TargetCwd: targetCwd, OS: runtime.GOOS, Arch: runtime.GOARCH})
+	resp, err := a.do(ctx, "POST", "/api/v1/handoffs/"+url.PathEscape(id)+"/pickup", strings.NewReader(string(b)), "application/json", nil)
+	if err == nil {
+		resp.Body.Close()
+	}
+	return err
+}

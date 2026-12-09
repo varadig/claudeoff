@@ -1,0 +1,21 @@
+{{define "content"}}
+<h1>Gépek</h1>
+<p class="muted">Új gép felvétele a Pi-n: <code>sudo -u claudeoff claudeoffd device add &lt;név&gt; --config /etc/claudeoff/server.toml</code></p>
+<ul class="cards">
+{{range .Devices}}
+  <li class="card{{if .RevokedAt}} revoked{{end}}">
+    <div class="card-body">
+      <div class="card-head">
+        <span class="title">{{.Name}}</span>
+        {{if .RevokedAt}}<span class="badge bad">visszavonva</span>{{else}}<span class="badge ok">aktív</span>{{end}}
+      </div>
+      <div class="meta"><span>{{if .OS}}{{osLabel .OS}} · {{.Arch}}{{else}}még nem kapcsolódott{{end}}</span></div>
+      <div class="times">
+        <span title="{{exactPtr .LastSeenAt}}">utoljára: <b>{{agoPtr .LastSeenAt}}</b></span>
+        <span title="{{exact .CreatedAt}}">felvéve: {{ago .CreatedAt}}</span>
+      </div>
+    </div>
+  </li>
+{{end}}
+</ul>
+{{end}}

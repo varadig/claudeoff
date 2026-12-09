@@ -92,6 +92,9 @@ CREATE VIRTUAL TABLE handoffs_fts USING fts5(
 	tokenize = 'unicode61 remove_diacritics 2'
 );
 `,
+	// 2: az utolsó üzenetek előnézete; feltöltéskor számoljuk, mert egy nagy csomag
+	// kibontása a Pi-n másodpercekig tart.
+	`ALTER TABLE handoffs ADD COLUMN preview_json TEXT;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

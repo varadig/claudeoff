@@ -56,7 +56,7 @@ func FromGit(i gitinfo.Info) []Warning {
 	if i.Dirty() {
 		out = append(out, Warning{Code: DirtyTree,
 			Message: fmt.Sprintf("%d commitolatlan változás van: ezek nem jutnak át a másik gépre.", i.DirtyCount),
-			Hint:    "Commitold és pushold őket, vagy használd a push --with-patch kapcsolót."})
+			Hint:    "Commitold és pushold őket (git commit, git push), mielőtt a másik gépen folytatod."})
 	}
 	if w, ok := unpushed(i); ok {
 		out = append(out, w)
