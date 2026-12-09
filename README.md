@@ -95,3 +95,13 @@ make lint    # go vet + staticcheck (if installed)
 make dist    # all target platforms into dist/
 go run ./cmd/claudeoffd --data ./tmp/data --listen 127.0.0.1:7777
 ```
+
+### Releases
+
+CI (`.github/workflows/ci.yml`) runs vet, tests (Linux, macOS, Windows), staticcheck and a cross-build of
+every target on each push and pull request. Pushing a tag builds all binaries and publishes them, with
+`SHA256SUMS`, as a GitHub Release (`.github/workflows/release.yml`):
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
