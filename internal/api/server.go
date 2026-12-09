@@ -1,0 +1,91 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/varadig/claudeoff/internal/protocol"
+	"github.com/varadig/claudeoff/internal/store"
+	"github.com/varadig/claudeoff/internal/version"
+)
+
+// Options a szerver korlátai.
+type Options struct {
+	MaxUploadBytes  int64 // a bundle mérethatára
+	MaxUnpackedSize int64 // a kibontott tartalom határa (gzip-bomba ellen)
+}
+
+// Server az API handlerei.
+type Server struct {
+	store   *store.Store
+	log     *slog.Logger
+	opt     Options
+	started time.Time
+}
+
+// New összerakja a szervert.
+func New(st *store.Store, log *slog.Logger, opt Options) *Server {
+	return &Server{store: st, log: log, opt: opt, started: time.Now()}
+}
+
+// Handler a teljes HTTP handler: LAN-szűrő → naplózás → útvonalak.
+// A dashboard (4. fázis) a dashboard paraméteren keresztül kerül be; nil esetén egy helykitöltő.
+func (s *Server) Handler(dashboard http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/health", s.health)
+	mux.HandleFunc("POST /api/v1/handoffs", s.requireDevice(s.createHandoff))
+	mux.HandleFunc("GET /api/v1/handoffs", s.requireDevice(s.listHandoffs))
+	mux.HandleFunc("GET /api/v1/handoffs/{id}", s.requireDevice(s.getHandoff))
+	mux.HandleFunc("GET /api/v1/handoffs/{id}/bundle", s.requireDevice(s.getBundle))
+	mux.HandleFunc("POST /api/v1/handoffs/{id}/pickup", s.requireDevice(s.pickup))
+	mux.HandleFunc("POST /api/v1/handoffs/{id}/archive", s.requireDevice(s.archive))
+	mux.HandleFunc("GET /api/v1/devices", s.requireDevice(s.devices))
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "ismeretlen API végpont")
+	})
+	if dashboard == nil {
+		dashboard = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write([]byte("claudeoff " + version.Version + " — a dashboard a 4. fázisban készül.\n"))
+		})
+	}
+	mux.Handle("/", dashboard)
+	return LANOnly(s.log, s.logRequests(mux))
+}
+
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, protocol.Health{
+		Version: version.Version, APIVersion: protocol.APIVersion,
+		UptimeSec: int64(time.Since(s.started).Seconds()),
+	})
+}
+
+func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
+	s.log.Error("belső hiba", "path", r.URL.Path, "err", err)
+	writeError(w, http.StatusInternalServerError, "belső hiba")
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.status = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// logRequests csak metaadatot naplóz: a query stringet (keresőszöveg) és a törzset nem.
+func (s *Server) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		// A hitelesítés egy belső handlerben történik; a gépnevet ezen a mutatón át kapjuk vissza.
+		var device string
+		next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), logNameKey, &device)))
+		s.log.Info("kérés", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+			"ms", time.Since(start).Milliseconds(), "remote", r.RemoteAddr, "device", device)
+	})
+}

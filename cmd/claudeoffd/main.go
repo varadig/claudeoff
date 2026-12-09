@@ -1,17 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/varadig/claudeoff/internal/version"
+	"github.com/varadig/claudeoff/internal/server"
 )
 
 func main() {
-	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
-		fmt.Println("claudeoffd", version.Version)
-		return
-	}
-	fmt.Fprintln(os.Stderr, "claudeoffd", version.Version, "— a szerver a 2. fázisban készül el.")
-	os.Exit(2)
+	os.Exit(server.Main(os.Args[1:], os.Stdout, os.Stderr))
 }
