@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -317,5 +318,39 @@ func TestLoginTOTPAndLockout(t *testing.T) {
 	}
 	if c := login("correct horse battery", good); c != http.StatusTooManyRequests {
 		t.Fatalf("lockout: %d", c)
+	}
+}
+
+func TestDeviceButtons(t *testing.T) {
+	h, st, _ := setup(t) // setup() has handoffs from "mac-intel", so that machine is in use
+	ctx := context.Background()
+	ds, _ := st.Devices(ctx)
+	mac := ds[0]
+	spare, _, _ := st.AddDevice(ctx, "spare")
+	tok := strings.Repeat("a", 43)
+	post := func(id int64, action, field string) (int, string) {
+		r := httptest.NewRequest("POST", "/devices/"+strconv.FormatInt(id, 10)+"/"+action, strings.NewReader(url.Values{"csrf": {field}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(&http.Cookie{Name: csrfCookie, Value: tok})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Header().Get("Location")
+	}
+	if c, _ := post(spare.ID, "revoke", "wrong"); c != http.StatusForbidden {
+		t.Fatalf("csrf: %d", c)
+	}
+	if _, loc := post(spare.ID, "delete", tok); !strings.Contains(loc, "not-revoked") {
+		t.Errorf("delete while active: %s", loc)
+	}
+	post(spare.ID, "revoke", tok)
+	if _, loc := post(spare.ID, "delete", tok); !strings.Contains(loc, "deleted") {
+		t.Errorf("delete revoked: %s", loc)
+	}
+	post(mac.ID, "revoke", tok)
+	if _, loc := post(mac.ID, "delete", tok); !strings.Contains(loc, "in-use") {
+		t.Errorf("a machine with history must stay: %s", loc)
+	}
+	if c, _ := post(9999, "revoke", tok); c != http.StatusNotFound {
+		t.Errorf("unknown machine: %d", c)
 	}
 }

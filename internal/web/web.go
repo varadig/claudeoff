@@ -58,6 +58,7 @@ func (d *Dashboard) Handler() http.Handler {
 	mux.HandleFunc("GET /projects", d.projects)
 	mux.HandleFunc("GET /devices", d.devices)
 	mux.HandleFunc("POST /devices/enroll/{action}", d.enrollAction)
+	mux.HandleFunc("POST /devices/{id}/{action}", d.deviceAction)
 	mux.HandleFunc("GET /howto", d.howto)
 	mux.HandleFunc("GET /download/{name}", d.download)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

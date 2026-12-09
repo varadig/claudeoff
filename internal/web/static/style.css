@@ -146,3 +146,5 @@ details.panel[open] summary { margin-bottom: 10px; }
 .login input { width: 100%; box-sizing: border-box; }
 .notice.bad { border-left-color: var(--bad); }
 .logout { margin-left: auto; }
+
+.actions { margin-top: 8px; }

@@ -329,3 +329,24 @@ func must(t testing.TB, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestRevokeAndDeleteDevice(t *testing.T) {
+	ctx := context.Background()
+	s, _ := open(t)
+	a, _, _ := s.AddDevice(ctx, "a")
+	if err := s.DeleteDevice(ctx, a.ID); !errors.Is(err, ErrDeviceActive) {
+		t.Fatalf("an active machine must not be deleted: %v", err)
+	}
+	if err := s.RevokeDeviceByID(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevokeDeviceByID(ctx, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("revoking twice: %v", err)
+	}
+	if err := s.DeleteDevice(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ds, _ := s.Devices(ctx); len(ds) != 0 {
+		t.Errorf("still listed: %+v", ds)
+	}
+}

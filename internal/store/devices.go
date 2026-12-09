@@ -100,6 +100,51 @@ func (s *Store) RevokeDevice(ctx context.Context, name string) error {
 	return nil
 }
 
+// ErrDeviceInUse: the machine still has handoffs or pickups, so deleting it would orphan them.
+var ErrDeviceInUse = errors.New("the machine still has handoffs or pickups")
+
+// ErrDeviceActive: only revoked machines can be deleted.
+var ErrDeviceActive = errors.New("the machine is still active")
+
+// RevokeDeviceByID revokes an active device (the dashboard button).
+func (s *Store) RevokeDeviceByID(ctx context.Context, id int64) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, ms(s.now()), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteDevice removes a revoked device that has no handoffs or pickups; anything else is kept, so history
+// never loses its machine name.
+func (s *Store) DeleteDevice(ctx context.Context, id int64) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var revoked sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT revoked_at FROM devices WHERE id = ?`, id).Scan(&revoked); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM handoffs WHERE device_id = ?) +
+			(SELECT count(*) FROM pickups WHERE device_id = ?)`, id, id).Scan(&n); err != nil {
+			return err
+		}
+		if !revoked.Valid {
+			return ErrDeviceActive
+		}
+		if n > 0 {
+			return ErrDeviceInUse
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM devices WHERE id = ?`, id)
+		return err
+	})
+}
+
 // Devices returns all devices (revoked ones too), by name.
 func (s *Store) Devices(ctx context.Context) ([]protocol.Device, error) {
 	rows, err := s.db.QueryContext(ctx, deviceCols+` ORDER BY revoked_at IS NOT NULL, name, id`)

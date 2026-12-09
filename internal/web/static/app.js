@@ -19,6 +19,10 @@
     }
     Array.prototype.forEach.call(form.querySelectorAll("select"), function (s) { s.addEventListener("change", submit); });
   }
+  // Buttons with data-confirm ask before submitting (a native confirm; the page has no scripts of its own).
+  Array.prototype.forEach.call(document.querySelectorAll("[data-confirm]"), function (btn) {
+    btn.addEventListener("click", function (e) { if (!window.confirm(btn.getAttribute("data-confirm"))) { e.preventDefault(); } });
+  });
   // The Clipboard API exists only in a secure (https) context; over http the old execCommand is needed.
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (btn) {
     btn.addEventListener("click", function () {

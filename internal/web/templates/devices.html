@@ -1,6 +1,28 @@
 {{define "content"}}
 <h1>Machines</h1>
 {{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
+<ul class="cards">
+{{range .Devices}}
+  <li class="card{{if .RevokedAt}} revoked{{end}}">
+    <div class="card-body">
+      <div class="card-head">
+        <span class="title">{{.Name}}</span>
+        {{if .RevokedAt}}<span class="badge bad">revoked</span>{{else}}<span class="badge ok">active</span>{{end}}
+      </div>
+      <div class="meta"><span>{{if .OS}}{{osLabel .OS}} · {{.Arch}}{{else}}has not connected yet{{end}}</span></div>
+      <div class="times">
+        <span title="{{exactPtr .LastSeenAt}}">last seen: <b>{{agoPtr .LastSeenAt}}</b></span>
+        <span title="{{exact .CreatedAt}}">added: {{ago .CreatedAt}}</span>
+      </div>
+      <form class="actions" method="post" action="/devices/{{.ID}}/{{if .RevokedAt}}delete{{else}}revoke{{end}}">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        {{if .RevokedAt}}<button type="submit" class="secondary" title="Only possible for machines without handoffs or pickups">Delete</button>
+        {{else}}<button type="submit" class="secondary" data-confirm="Revoke this machine? Its token stops working.">Revoke</button>{{end}}
+      </form>
+    </div>
+  </li>
+{{end}}
+</ul>
 <section class="panel">
   <h2>Add a machine</h2>
   <p>Run the setup script on the new machine. It finds this server on the network, installs claudeoff and registers the machine — no token to copy.</p>
@@ -34,21 +56,4 @@
     <li>On the machine: <code>claudeoff login http://{{.Host}} &lt;token&gt;</code></li>
   </ol>
 </section>
-<ul class="cards">
-{{range .Devices}}
-  <li class="card{{if .RevokedAt}} revoked{{end}}">
-    <div class="card-body">
-      <div class="card-head">
-        <span class="title">{{.Name}}</span>
-        {{if .RevokedAt}}<span class="badge bad">revoked</span>{{else}}<span class="badge ok">active</span>{{end}}
-      </div>
-      <div class="meta"><span>{{if .OS}}{{osLabel .OS}} · {{.Arch}}{{else}}has not connected yet{{end}}</span></div>
-      <div class="times">
-        <span title="{{exactPtr .LastSeenAt}}">last seen: <b>{{agoPtr .LastSeenAt}}</b></span>
-        <span title="{{exact .CreatedAt}}">added: {{ago .CreatedAt}}</span>
-      </div>
-    </div>
-  </li>
-{{end}}
-</ul>
 {{end}}

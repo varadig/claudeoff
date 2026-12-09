@@ -1,8 +1,10 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/varadig/claudeoff/internal/protocol"
@@ -150,7 +152,7 @@ func (d *Dashboard) devices(w http.ResponseWriter, r *http.Request) {
 	}
 	d.render(w, "devices", http.StatusOK, map[string]any{"Title": "Machines", "Nav": "devices", "Devices": ds,
 		"Downloads": d.listDownloads(), "Host": r.Host, "CSRF": csrfToken(w, r), "Enroll": win, "EnrollMode": d.enrollMode,
-		"Notice": enrollNotices[r.URL.Query().Get("notice")]})
+		"Notice": notices[r.URL.Query().Get("notice")]})
 }
 
 // howto is the static explanation page; the server address in the examples is the one the browser used.
@@ -158,9 +160,13 @@ func (d *Dashboard) howto(w http.ResponseWriter, r *http.Request) {
 	d.render(w, "howto", http.StatusOK, map[string]any{"Title": "How it works", "Nav": "howto", "Host": r.Host})
 }
 
-var enrollNotices = map[string]string{
-	"opened": "Enrollment is open: run the setup script on the new machine now.",
-	"closed": "Enrollment closed.",
+var notices = map[string]string{
+	"revoked":     "Machine revoked.",
+	"deleted":     "Machine deleted.",
+	"in-use":      "Cannot delete: the machine still has handoffs or pickups. It stays revoked.",
+	"not-revoked": "Revoke the machine first; only revoked machines can be deleted.",
+	"opened":      "Enrollment is open: run the setup script on the new machine now.",
+	"closed":      "Enrollment closed.",
 }
 
 // enrollWindow is how long, and for how many machines, the dashboard button opens enrollment.
@@ -187,6 +193,44 @@ func (d *Dashboard) enrollAction(w http.ResponseWriter, r *http.Request) {
 		err, notice = d.store.CloseEnrollment(r.Context()), "closed"
 	default:
 		d.fail(w, r, http.StatusNotFound, "No such page.")
+		return
+	}
+	if err != nil {
+		d.internal(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/devices?notice="+notice, http.StatusSeeOther)
+}
+
+// deviceAction handles the revoke and delete buttons; delete only works on revoked machines without history.
+func (d *Dashboard) deviceAction(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		d.fail(w, r, http.StatusNotFound, "No such machine.")
+		return
+	}
+	if !checkCSRF(r) {
+		d.fail(w, r, http.StatusForbidden, "Invalid form (CSRF). Reload the page and try again.")
+		return
+	}
+	notice := ""
+	switch r.PathValue("action") {
+	case "revoke":
+		err, notice = d.store.RevokeDeviceByID(r.Context(), id), "revoked"
+	case "delete":
+		err, notice = d.store.DeleteDevice(r.Context(), id), "deleted"
+	default:
+		d.fail(w, r, http.StatusNotFound, "No such page.")
+		return
+	}
+	if errors.Is(err, store.ErrDeviceInUse) {
+		err, notice = nil, "in-use"
+	}
+	if errors.Is(err, store.ErrDeviceActive) {
+		err, notice = nil, "not-revoked"
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		d.fail(w, r, http.StatusNotFound, "No such machine.")
 		return
 	}
 	if err != nil {
