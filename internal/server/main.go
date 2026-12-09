@@ -152,6 +152,9 @@ func device(args []string, stdout io.Writer) error {
 	if name == "" && fs.NArg() > 0 {
 		name = fs.Arg(0)
 	}
+	if err := checkDataOwner(c.DataDir); err != nil {
+		return err
+	}
 	ctx := context.Background()
 	st, err := store.Open(ctx, c.DataDir)
 	if err != nil {

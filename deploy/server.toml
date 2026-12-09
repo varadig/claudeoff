@@ -1,0 +1,11 @@
+# /etc/claudeoff/server.toml — claudeoffd konfiguráció (a Pi-n)
+# Minden interfészen figyel: a Caddy (cod.lan) a loopbackről proxyz, a CLI közvetlenül is
+# elérheti. A szerver minden nem helyi hálózati forrást 403-mal eldob.
+listen = ":7777"
+
+# Az USB lemezen, mert az eMMC kicsi (lásd docs/decisions.md).
+data_dir = "/mnt/media/claudeoff"
+
+retention_days = 90
+max_upload_mb = 512
+max_unpacked_mb = 4096

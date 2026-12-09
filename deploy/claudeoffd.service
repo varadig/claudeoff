@@ -1,0 +1,44 @@
+[Unit]
+Description=claudeoff — Claude Code session handoff szerver (csak LAN)
+Documentation=https://github.com/varadig/claudeoff
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/media
+
+[Service]
+Type=simple
+User=claudeoff
+Group=claudeoff
+ExecStart=/usr/local/bin/claudeoffd serve --config /etc/claudeoff/server.toml
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/mnt/media/claudeoff
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
